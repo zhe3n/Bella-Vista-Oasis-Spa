@@ -264,6 +264,14 @@ function sc_validate(PDO $pdo, array $in): array
         } elseif ($k === 'cancellation_notice_hours') {
             if (!preg_match('/^\d{1,3}$/', $v) || (int)$v > 720) { $err[$k] = 'Cancellation notice must be between 0 and 720 hours.'; continue; }
             $clean['config'][$k] = (string)(int)$v;
+        } elseif ($k === 'advance_deposit_percent') {
+            if (!preg_match('/^\d{1,2}(\.\d{1,2})?$/', $v) || (float)$v < 1 || (float)$v > 99) { $err[$k] = 'Downpayment must be between 1% and 99%.'; continue; }
+            $clean['config'][$k] = rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.');
+        } elseif (in_array($k, ['payment_gcash_name', 'payment_maya_name', 'payment_bank_name', 'payment_bank_account_name'], true)) {
+            $clean['config'][$k] = mb_substr(trim((string)preg_replace('/\s+/', ' ', $v)), 0, 80);
+        } elseif (in_array($k, ['payment_gcash_number', 'payment_maya_number', 'payment_bank_account_number'], true)) {
+            if ($v !== '' && !preg_match('/^[0-9A-Za-z+()\-\s\/.]{4,40}$/', $v)) { $err[$k] = 'Enter a valid account number (letters, numbers, spaces and dashes only).'; continue; }
+            $clean['config'][$k] = $v;
         } elseif ($k === 'housekeeping_note') {
             $clean['config'][$k] = mb_substr($v, 0, 300);
         } elseif ($k === 'contact_phone') {

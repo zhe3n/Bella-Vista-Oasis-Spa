@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/billing-data.php';
+require_once __DIR__ . '/../includes/payment-verification-admin.php';
 
 api_guard();
 
@@ -41,6 +42,12 @@ try {
         if ($action === 'settle') {
             pay_out(bill_settle($pdo, $adminId, $_POST));
         }
+        if ($action === 'pv_approve') {
+            pay_out(pvx_approve($pdo, $adminId, (int)($_POST['id'] ?? 0)));
+        }
+        if ($action === 'pv_reject') {
+            pay_out(pvx_reject($pdo, $adminId, (int)($_POST['id'] ?? 0), (string)($_POST['reason'] ?? '')));
+        }
         if ($action === 'refund' || $action === 'void') {
             pay_out(bill_reverse($pdo, $adminId, (int)($_POST['id'] ?? 0), $action, (string)($_POST['reason'] ?? '')));
         }
@@ -53,6 +60,17 @@ try {
         $p   = bill_params($_GET);
         $res = bill_list($pdo, $p);
         pay_out(['ok' => true] + $res + ['summary' => bill_summary($pdo), 'escrow' => bill_escrow($pdo), 'commission' => bill_commissions($pdo)]);
+    }
+    if ($action === 'pv_list') {
+        if (!pv_ready($pdo)) {
+            pay_out(['ok' => false, 'error' => 'Run database/payment_verification_migration.sql in phpMyAdmin first.'], 503);
+        }
+        $status = (string)($_GET['status'] ?? 'pending_verification');
+        pay_out(['ok' => true, 'status' => $status, 'rows' => pvx_list($pdo, $status), 'counts' => pvx_counts($pdo), 'can_decide' => bill_can_authorize()]);
+    }
+    if ($action === 'pv_detail') {
+        $row = pv_ready($pdo) ? pvx_one($pdo, (int)($_GET['id'] ?? 0)) : null;
+        pay_out($row ? ['ok' => true, 'payment' => $row, 'history' => pvx_history($pdo, $row['id']), 'can_decide' => bill_can_authorize()] : ['ok' => false, 'error' => 'That payment submission no longer exists.']);
     }
     if ($action === 'folios') {
         pay_out(['ok' => true, 'folios' => bill_folio_list($pdo)]);

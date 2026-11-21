@@ -57,6 +57,9 @@ require __DIR__ . '/includes/header.php';
                 <?php if ((float)$a['membership_discount'] > 0): ?><div><dt>Member discount</dt><dd>−<?= cu_peso((float)$a['membership_discount']) ?></dd></div><?php endif; ?>
             </dl>
             <div class="bk-total"><span>Total Payable:</span><b><?= cu_peso((float)$a['total_amount']) ?></b></div>
+            <?php if (in_array((string)$a['payment_status'], ['pending'], true) && in_array((string)$a['appointment_status'], ['pending', 'confirmed'], true)): ?>
+            <div class="bk-done-actions"><a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/payment.php?id=' . (int)$a['id'])) ?>">Pay Downpayment or Full Amount</a></div>
+            <?php endif; ?>
             <p class="bk-fine">Please arrive <?= $arrive ?> minutes early. The spa will confirm your booking shortly.</p>
         </section>
         <section class="bk-card bk-qr" id="qrBox" data-endpoint="<?= e(cu_url('/api/qr-pass.php')) ?>" data-id="<?= (int)$a['id'] ?>" data-csrf="<?= e(csrf_token()) ?>">

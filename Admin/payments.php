@@ -3,11 +3,13 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/includes/auth-check.php';
 require_once __DIR__ . '/includes/billing-data.php';
+require_once __DIR__ . '/includes/payment-verification.php';
 require_once __DIR__ . '/assets/icons/icons.php';
 
 $pdo     = db();
 $adminId = (int)$_SESSION['admin_id'];
 $ready   = bill_ready($pdo);
+$pvReady = pv_ready($pdo);
 $services = [];
 $catalog  = [];
 $commission = null;
@@ -33,8 +35,12 @@ $crumb         = 'Payment Management';
 $extraStyles   = [
     url('/assets/css/payments.css') . '?v=' . (string)@filemtime(__DIR__ . '/assets/css/payments.css'),
     url('/assets/css/payments-responsive.css') . '?v=' . (string)@filemtime(__DIR__ . '/assets/css/payments-responsive.css'),
+    url('/assets/css/payment-verification.css') . '?v=' . (string)@filemtime(__DIR__ . '/assets/css/payment-verification.css'),
 ];
-$footerScripts = [url('/assets/js/payments.js') . '?v=' . (string)@filemtime(__DIR__ . '/assets/js/payments.js')];
+$footerScripts = [
+    url('/assets/js/payments.js') . '?v=' . (string)@filemtime(__DIR__ . '/assets/js/payments.js'),
+    url('/assets/js/payment-verification.js') . '?v=' . (string)@filemtime(__DIR__ . '/assets/js/payment-verification.js'),
+];
 require __DIR__ . '/includes/header.php';
 ?>
 <div id="payApp" class="pay-app"
@@ -43,7 +49,8 @@ require __DIR__ . '/includes/header.php';
      data-admin="<?= e($adminName) ?>"
      data-receipt="<?= e(url('/payment-receipt.php')) ?>"
      data-calendar="<?= e(url('/appointment-calendar.php')) ?>"
-     data-settings="<?= e(url('/settings.php')) ?>">
+     data-settings="<?= e(url('/settings.php')) ?>"
+     data-pv-ready="<?= $pvReady ? '1' : '0' ?>">
 
 <?php if (!$ready): ?>
     <div class="pay-setup" role="alert">
@@ -100,6 +107,49 @@ require __DIR__ . '/includes/header.php';
 
 <div class="pay-grid">
     <div class="pay-main">
+        <section class="card pay-table-card pv-card" id="pvCard" aria-label="Pending payment verification">
+            <div class="pay-card-head">
+                <p class="label-small">Online Payments</p>
+                <div class="pv-title-row">
+                    <h2 class="card-title">Pending Verification <span class="pv-count" id="pvBadge">0</span></h2>
+                </div>
+                <?php if (!$pvReady): ?>
+                    <p class="pv-setup" role="alert"><strong>One-time update needed:</strong> import <code>database/payment_verification_migration.sql</code> in phpMyAdmin, then refresh this page.</p>
+                <?php else: ?>
+                    <p class="pay-hint pv-lead">Customer proofs are <strong>not payments</strong> until you approve them. Compare the screenshot, amount and reference number with your GCash, Maya or bank records before deciding.</p>
+                <?php endif; ?>
+            </div>
+            <?php if ($pvReady): ?>
+            <div class="pay-tabs" id="pvTabs" role="tablist" aria-label="Verification status">
+                <button type="button" role="tab" class="pay-tab is-active" data-pv-status="pending_verification">Pending <b id="pvCntPending">0</b></button>
+                <button type="button" role="tab" class="pay-tab" data-pv-status="approved">Approved <b id="pvCntApproved">0</b></button>
+                <button type="button" role="tab" class="pay-tab" data-pv-status="rejected">Rejected <b id="pvCntRejected">0</b></button>
+            </div>
+            <div class="table-wrap pay-table-wrap pv-wrap">
+                <table class="pay-table pv-table">
+                    <thead>
+                        <tr>
+                            <th>Customer</th>
+                            <th>Appt ID</th>
+                            <th>Service</th>
+                            <th class="num">Total</th>
+                            <th>Option</th>
+                            <th class="num">Expected</th>
+                            <th class="num">Submitted</th>
+                            <th>Method</th>
+                            <th>Reference No.</th>
+                            <th>Screenshot</th>
+                            <th id="pvDateHead">Submitted</th>
+                            <th class="num">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pvRows"></tbody>
+                </table>
+                <p class="pay-empty" id="pvEmpty" hidden>No payments are waiting for verification.</p>
+            </div>
+            <?php endif; ?>
+        </section>
+
         <section class="card pay-table-card" aria-label="Payment transactions">
             <div class="pay-card-head">
                 <div>
@@ -204,6 +254,45 @@ require __DIR__ . '/includes/header.php';
             <button type="button" class="btn btn-outline pay-wide" id="btnLedger">View Escrow Ledger Audit</button>
         </section>
     </aside>
+</div>
+
+<div class="modal" id="pvModal" role="dialog" aria-modal="true" aria-labelledby="pvmTitle" hidden>
+    <div class="modal-card modal-xl pv-modal">
+        <header class="modal-head">
+            <div>
+                <p class="label-small" id="pvmKicker">Payment verification</p>
+                <h2 class="card-title" id="pvmTitle">Review payment</h2>
+            </div>
+            <button type="button" class="icon-btn" data-close aria-label="Close"><?= icon('close') ?></button>
+        </header>
+        <div class="pv-review">
+            <div class="pv-review-info">
+                <div class="pv-alert" id="pvmBlocked" role="alert" hidden></div>
+                <div class="pv-mismatch" id="pvmMismatch" role="alert" hidden></div>
+                <div id="pvmFacts"></div>
+                <div id="pvmDecision" class="pv-decision" hidden></div>
+                <div id="pvmHistory" class="pv-history" hidden></div>
+            </div>
+            <figure class="pv-shot">
+                <a id="pvmShotLink" href="#" target="_blank" rel="noopener" title="Open full size"><img id="pvmShot" alt="Customer payment screenshot"></a>
+                <figcaption id="pvmShotCap">Customer-uploaded screenshot (click to enlarge)</figcaption>
+                <p class="pv-shot-missing" id="pvmShotMissing" hidden>The screenshot file is missing from storage.</p>
+            </figure>
+        </div>
+        <div class="form-error" id="pvmError" role="alert" hidden></div>
+        <section class="pv-actions" id="pvmActions" hidden>
+            <label class="pv-check"><input type="checkbox" id="pvmVerified"> <span>I checked the screenshot, the amount and the reference number against our payment records.</span></label>
+            <div class="pv-reject-box" id="pvmRejectBox" hidden>
+                <label for="pvmReason" class="label-small">Rejection reason (shown to the customer)</label>
+                <textarea id="pvmReason" rows="3" maxlength="255" placeholder="Example: The reference number does not match the amount shown in the screenshot."></textarea>
+            </div>
+            <div class="modal-foot modal-foot-end">
+                <button type="button" class="btn btn-outline btn-sm" id="pvmCancelReject" hidden>Back</button>
+                <button type="button" class="btn btn-danger-soft btn-sm" id="pvmReject">Reject Payment</button>
+                <button type="button" class="btn btn-grad btn-sm" id="pvmApprove" disabled>Approve Payment</button>
+            </div>
+        </section>
+    </div>
 </div>
 
 <div class="modal" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="dmTitle" hidden>

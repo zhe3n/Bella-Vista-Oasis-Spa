@@ -66,6 +66,7 @@ require __DIR__ . '/includes/header.php';
                     <a class="lp-btn lp-btn-line" href="<?= e(cu_url('/services.php')) ?>">Book Another Treatment</a>
                     <button type="button" class="lp-btn lp-btn-line" data-profile>Update Profile</button>
                     <a class="lp-btn lp-btn-line" href="<?= e(cu_url('/qr-checkin.php')) ?>">View Digital Pass</a>
+                    <a class="lp-btn lp-btn-line" href="<?= e(cu_url('/payments.php')) ?>">My Payments</a>
                 </div>
             </article>
 

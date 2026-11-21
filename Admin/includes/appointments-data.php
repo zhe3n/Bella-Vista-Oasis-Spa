@@ -382,7 +382,7 @@ function appt_detail(PDO $pdo, int $id): ?array
         $payments[] = [
             'amount' => peso($p['amount']),
             'method' => (string)($p['payment_method'] ?? '—'),
-            'status' => ucfirst((string)$p['payment_status']),
+            'status' => ucfirst(str_replace('_', ' ', (string)$p['payment_status'])),
             'date'   => $p['payment_date'] ? date('M j, Y g:i A', strtotime((string)$p['payment_date'])) : '—',
         ];
     }

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/appointments-data.php';
+require_once __DIR__ . '/payment-verification.php';
 
 const BILL_CHANNELS = ['GCash', 'Maya', 'Bank Transfer', 'Card', 'Cash', 'Post to Suite'];
 const BILL_DIGITAL  = ['GCash', 'Maya', 'Bank Transfer', 'Card'];
@@ -119,6 +120,17 @@ function bill_dates(array $p): ?array
     return null;
 }
 
+
+/* Online proofs that are not approved yet (or were rejected) are not ledger transactions: they live in Pending Verification. */
+function bill_pv_filter(): string
+{
+    try {
+        return pv_ready(db()) ? " WHERE (p.verification_status IS NULL OR p.verification_status = 'approved')" : '';
+    } catch (Throwable $e) {
+        return '';
+    }
+}
+
 function bill_base_sql(): string
 {
     return "SELECT p.id, COALESCE(p.invoice_number, CONCAT('BVO-INV-', LPAD(p.id, 4, '0'))) AS invoice,
@@ -141,7 +153,8 @@ function bill_base_sql(): string
             LEFT JOIN (SELECT appointment_id, SUM(amount) AS dep FROM payments
                        WHERE payment_status = 'deposit' OR transaction_type = 'deposit' GROUP BY appointment_id) pd ON pd.appointment_id = a.id
             LEFT JOIN (SELECT appointment_id, SUM(amount) AS valid FROM payments
-                       WHERE payment_status IN ('paid', 'deposit') GROUP BY appointment_id) pv ON pv.appointment_id = a.id";
+                       WHERE payment_status IN ('paid', 'deposit') GROUP BY appointment_id) pv ON pv.appointment_id = a.id"
+            . bill_pv_filter();
 }
 
 function bill_status_sql(): string

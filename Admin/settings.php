@@ -153,6 +153,34 @@ function sc_switch(string $key, bool $checked, string $label): string
         <p class="sc-note sc-note-top">Room rates are stored separately from service prices. Rooms without a rate show “No rate set”.</p>
         <div class="sc-room-grid" id="scRoomGrid"></div>
     </article>
+
+    <article class="card" id="scOnlinePay">
+        <div class="card-head"><div><p class="label-small">Online Payments</p><h2 class="card-title">Downpayment &amp; Payment Channels</h2></div><span class="sc-tag">Saved to database</span></div>
+        <div class="sc-mini-grid">
+            <div class="sc-mini">
+                <p class="label-small">Required Downpayment</p>
+                <div class="sc-num"><input type="number" min="1" max="99" step="0.01" inputmode="decimal" data-cfg="advance_deposit_percent" value="<?= e($c('advance_deposit_percent', '20')) ?>" aria-label="Downpayment percentage"><span>% of total</span></div>
+                <p class="sc-note">Shown to customers when they choose Downpayment. Allowed range 1% to 99%. Customers who choose Full Payment always pay 100%.</p>
+            </div>
+        </div>
+        <p class="sc-note sc-note-top">Customers see the QR code (uploaded in Payment Management) together with these account details. Leave a channel blank to show only its QR.</p>
+        <div class="sc-contact-grid">
+                <label class="sc-field"><span class="label-small">GCash account name</span>
+                    <input type="text" maxlength="80" data-cfg="payment_gcash_name" value="<?= e($c('payment_gcash_name')) ?>" placeholder="Bella Vista Oasis Spa" aria-label="GCash account name"></label>
+                <label class="sc-field"><span class="label-small">GCash number</span>
+                    <input type="text" maxlength="40" data-cfg="payment_gcash_number" value="<?= e($c('payment_gcash_number')) ?>" placeholder="0917 123 4567" aria-label="GCash number"></label>
+                <label class="sc-field"><span class="label-small">Maya account name</span>
+                    <input type="text" maxlength="80" data-cfg="payment_maya_name" value="<?= e($c('payment_maya_name')) ?>" placeholder="Bella Vista Oasis Spa" aria-label="Maya account name"></label>
+                <label class="sc-field"><span class="label-small">Maya number</span>
+                    <input type="text" maxlength="40" data-cfg="payment_maya_number" value="<?= e($c('payment_maya_number')) ?>" placeholder="0917 123 4567" aria-label="Maya number"></label>
+                <label class="sc-field"><span class="label-small">Bank name</span>
+                    <input type="text" maxlength="80" data-cfg="payment_bank_name" value="<?= e($c('payment_bank_name')) ?>" placeholder="e.g. BDO Unibank" aria-label="Bank name"></label>
+                <label class="sc-field"><span class="label-small">Bank account name</span>
+                    <input type="text" maxlength="80" data-cfg="payment_bank_account_name" value="<?= e($c('payment_bank_account_name')) ?>" placeholder="Bella Vista Oasis Spa" aria-label="Bank account name"></label>
+                <label class="sc-field"><span class="label-small">Bank account number</span>
+                    <input type="text" maxlength="40" data-cfg="payment_bank_account_number" value="<?= e($c('payment_bank_account_number')) ?>" placeholder="0000 0000 0000" aria-label="Bank account number"></label>
+        </div>
+    </article>
 </section>
 
 <!-- ============ TAB 3 · SANITATION ============ -->

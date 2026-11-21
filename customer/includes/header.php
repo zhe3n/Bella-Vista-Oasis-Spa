@@ -4,6 +4,20 @@ $activeNav = $activeNav ?? '';
 $flash = cu_take_flash();
 $contactEmail = cu_setting('contact_email');
 $contactPhone = cu_setting('contact_phone');
+$pvBanner = null;
+if (!empty($_SESSION['customer_id'])) {
+    try {
+        require_once __DIR__ . '/../../Admin/includes/payment-verification.php';
+        $pvc = pv_customer_counts(db(), (int)$_SESSION['customer_id']);
+        if ($pvc['rejected'] > 0) {
+            $pvBanner = ['rejected', 'Your payment proof for ' . $pvc['rejected_code'] . ' was rejected.', cu_url('/payment.php?id=' . $pvc['rejected_id']), 'Resubmit proof'];
+        } elseif ($pvc['pending'] > 0) {
+            $pvBanner = ['info', 'You have ' . $pvc['pending'] . ' payment' . ($pvc['pending'] > 1 ? 's' : '') . ' pending verification.', cu_url('/payments.php'), 'View status'];
+        }
+    } catch (Throwable $e) {
+        $pvBanner = null;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -123,6 +137,13 @@ $contactPhone = cu_setting('contact_phone');
                 Loyalty &amp; Rewards
             </a>
 
+            <?php if (!empty($_SESSION['customer_id'])): ?>
+            <a href="<?= e(cu_url('/payments.php')) ?>"
+               class="<?= $activeNav === 'payments' ? 'active' : '' ?>">
+                My Payments
+            </a>
+            <?php endif; ?>
+
             <a href="<?= e(cu_url('/help-support.php')) ?>"
                class="<?= $activeNav === 'help' ? 'active' : '' ?>">
                 Help / Support
@@ -163,6 +184,10 @@ $contactPhone = cu_setting('contact_phone');
     </div>
 
 </header>
+<?php if ($pvBanner): ?>
+<div class="pv-banner<?= $pvBanner[0] === 'info' ? ' info' : '' ?>" role="status"><?= e($pvBanner[1]) ?> <a href="<?= e($pvBanner[2]) ?>"><?= e($pvBanner[3]) ?></a></div>
+<link rel="stylesheet" href="<?= e(cu_url('/assets/css/payment.css')) ?>?v=<?= e((string)@filemtime(__DIR__ . '/../assets/css/payment.css')) ?>">
+<?php endif; ?>
 
 <div id="cuToast"
      class="cu-toast"
