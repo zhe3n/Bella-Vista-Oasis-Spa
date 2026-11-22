@@ -29,7 +29,7 @@ body.dash-body .welcome {
   padding: 28px 30px;
   border: 1px solid var(--border);
   border-radius: var(--ac-card-radius);
-  background: linear-gradient(115deg, #FFFAFE 0%, #FBEAF3 52%, #F6D9E8 100%);
+  background: linear-gradient(115deg, #fffafe 0%, #fbeaf3 52%, #f6d9e8 100%);
   box-shadow: var(--shadow);
 }
 body.dash-body .page-head > div:first-child {
@@ -118,10 +118,14 @@ body.dash-body .stats > .stat.stat-dark {
   border-color: transparent;
 }
 body.dash-body .stat-dark .label-small,
-body.dash-body .stat-dark .stat-note { color: rgba(255,255,255,.88); }
-body.dash-body .stat-dark .stat-value { color: var(--cream); }
+body.dash-body .stat-dark .stat-note {
+  color: rgba(255, 255, 255, 0.88);
+}
+body.dash-body .stat-dark .stat-value {
+  color: var(--cream);
+}
 body.dash-body .stat-dark .stat-ico {
-  background: rgba(255,255,255,.14);
+  background: rgba(255, 255, 255, 0.14);
   color: var(--cream);
 }
 
@@ -132,7 +136,9 @@ body.dash-body .stats > .stat .stat-top {
   gap: 10px;
   min-height: 34px;
 }
-body.dash-body .stats-rm > .stat .stat-top { min-height: 46px; }
+body.dash-body .stats-rm > .stat .stat-top {
+  min-height: 46px;
+}
 body.dash-body .stats > .stat .stat-top .label-small {
   font-size: var(--ac-label-size);
   letter-spacing: var(--ac-label-track);
@@ -151,7 +157,7 @@ body.dash-body .stats > .stat .stat-ico {
   color: var(--purple);
 }
 body.dash-body .stats > .stat.stat-revenue .stat-ico {
-  background: rgba(255,255,255,.18);
+  background: rgba(255, 255, 255, 0.18);
   color: var(--cream);
 }
 body.dash-body .stats > .stat .stat-value {
@@ -164,7 +170,9 @@ body.dash-body .stats > .stat .stat-value {
   font-weight: 600;
   line-height: 1;
 }
-body.dash-body .stats > .stat .stat-value.stat-money { font-size: 30px; }
+body.dash-body .stats > .stat .stat-value.stat-money {
+  font-size: 30px;
+}
 body.dash-body .stats > .stat .stat-note {
   margin-top: auto;
   font-size: 12px;
@@ -172,7 +180,9 @@ body.dash-body .stats > .stat .stat-note {
 }
 
 /* Reports KPI cards: same shell, no coloured top bar */
-body.dash-body .kpi-card::before { display: none; }
+body.dash-body .kpi-card::before {
+  display: none;
+}
 body.dash-body .kpi-card .kpi-value {
   font-size: var(--ac-value-size);
   font-weight: 600;
@@ -180,7 +190,9 @@ body.dash-body .kpi-card .kpi-value {
 }
 
 /* Payment stat cards: align value size with the rest */
-body.dash-body .pay-stat-val { font-size: var(--ac-value-size); }
+body.dash-body .pay-stat-val {
+  font-size: var(--ac-value-size);
+}
 
 /* ---------- Panels ---------- */
 body.dash-body .card,
@@ -190,31 +202,66 @@ body.dash-body .panel {
 
 @media (max-width: 720px) {
   body.dash-body .stats,
-  body.dash-body .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.dash-body .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 460px) {
   body.dash-body .stats,
-  body.dash-body .kpi-grid { grid-template-columns: 1fr; }
+  body.dash-body .kpi-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ---------- Dashboard layout fixes ---------- */
 /* Six KPI cards fit in one row instead of 5 + 1 orphan */
-body.dash-body .stats.stats-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-@media (max-width: 1400px) { body.dash-body .stats.stats-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 720px)  { body.dash-body .stats.stats-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 460px)  { body.dash-body .stats.stats-6 { grid-template-columns: 1fr; } }
+body.dash-body .stats.stats-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (max-width: 1400px) {
+  body.dash-body .stats.stats-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  body.dash-body .stats.stats-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 460px) {
+  body.dash-body .stats.stats-6 {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* Operational standards: full-width row below the two columns (no empty gap on the left) */
-body.dash-body .grid-2 { margin-bottom: 24px; }
-body.dash-body .card.std-wide { margin-bottom: 24px; background: #FFF9FC; }
+body.dash-body .grid-2 {
+  margin-bottom: 24px;
+}
+body.dash-body .card.std-wide {
+  margin-bottom: 24px;
+  background: #fff9fc;
+}
 body.dash-body .std-wide .std-list {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px 24px;
 }
-body.dash-body .std-wide .std-list li { border-left-color: var(--pink); }
-@media (max-width: 1280px) { body.dash-body .std-wide .std-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px)  { body.dash-body .std-wide .std-list { grid-template-columns: 1fr; } }
+body.dash-body .std-wide .std-list li {
+  border-left-color: var(--pink);
+}
+@media (max-width: 1280px) {
+  body.dash-body .std-wide .std-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  body.dash-body .std-wide .std-list {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* Manifest header no longer sticks to the card edge */
-body.dash-body .card.card-wide { padding-top: 24px; }
+body.dash-body .card.card-wide {
+  padding-top: 24px;
+}

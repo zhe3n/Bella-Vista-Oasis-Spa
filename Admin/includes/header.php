@@ -41,6 +41,8 @@ try {
     <?php endforeach; ?>
     <?php $acCss = __DIR__ . '/../assets/css/admin-consistency.css'; ?>
     <link rel="stylesheet" href="<?= e(url('/assets/css/admin-consistency.css')) ?>?v=<?= e(is_file($acCss) ? (string)filemtime($acCss) : '1') ?>">
+    <?php $alCss = __DIR__ . '/../assets/css/admin-layout.css'; ?>
+    <link rel="stylesheet" href="<?= e(url('/assets/css/admin-layout.css')) ?>?v=<?= e(is_file($alCss) ? (string)filemtime($alCss) : '1') ?>">
 </head>
 <body class="dash-body" data-api="<?= e(url('/api')) ?>" data-idle="<?= e($accIdle) ?>" data-density="<?= e($accDensity) ?>">
 <div class="scrim" id="scrim" hidden></div>

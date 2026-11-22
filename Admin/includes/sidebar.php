@@ -1,19 +1,27 @@
 <?php
 declare(strict_types=1);
 
-$navItems = [
-    ['Dashboard Overview',      'dashboard.php',            'grid'],
-    ['Appointment Management',  'appointments.php',         'clipboard'],
-    ['Appointment Calendar',    'appointment-calendar.php', 'calendar'],
-    ['Payment Management',      'payments.php',             'wallet'],
-    ['Services Management',     'services.php',             'bed'],
-    ['Room Management',         'room-management.php',      'door'],
-    ['Therapist Assignment',    'therapist-assignment.php', 'user'],
-    ['Customer Management',     'customers.php',            'users'],
-    ['QR Check-in Management',  'qr-checkin.php',           'qr'],
-    ['Membership & Loyalty',    'memberships.php',          'award'],
-    ['Reports & Analytics',     'reports.php',              'chart'],
-    ['Settings',                'settings.php',             'gear'],
+$navGroups = [
+    'Overview' => [
+        ['Dashboard Overview',      'dashboard.php',            'grid'],
+    ],
+    'Operations' => [
+        ['Appointment Management',  'appointments.php',         'clipboard'],
+        ['Appointment Calendar',    'appointment-calendar.php', 'calendar'],
+        ['Payment Management',      'payments.php',             'wallet'],
+        ['Room Management',         'room-management.php',      'door'],
+        ['Therapist Assignment',    'therapist-assignment.php', 'user'],
+        ['QR Check-in Management',  'qr-checkin.php',           'qr'],
+    ],
+    'Guests & Services' => [
+        ['Customer Management',     'customers.php',            'users'],
+        ['Services Management',     'services.php',             'bed'],
+        ['Membership & Loyalty',    'memberships.php',          'award'],
+    ],
+    'Insights & Setup' => [
+        ['Reports & Analytics',     'reports.php',              'chart'],
+        ['Settings',                'settings.php',             'gear'],
+    ],
 ];
 $currentPage = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
 $sidebarName = (string)($_SESSION['admin_name'] ?? 'Administrator');
@@ -28,7 +36,9 @@ $sidebarName = (string)($_SESSION['admin_name'] ?? 'Administrator');
     </div>
 
     <nav class="sb-nav">
-        <?php foreach ($navItems as [$label, $file, $ico]):
+        <?php foreach ($navGroups as $groupLabel => $groupItems): ?>
+        <p class="nav-group"><?= e($groupLabel) ?></p>
+        <?php foreach ($groupItems as [$label, $file, $ico]):
             $exists = is_file(__DIR__ . '/../' . $file);
             $active = $currentPage === $file;
             $classes = 'nav-link' . ($active ? ' is-active' : '') . ($exists ? '' : ' is-soon');
@@ -40,6 +50,7 @@ $sidebarName = (string)($_SESSION['admin_name'] ?? 'Administrator');
                 <?= icon($ico) ?>
                 <span><?= e($label) ?></span>
             </a>
+        <?php endforeach; ?>
         <?php endforeach; ?>
     </nav>
 
