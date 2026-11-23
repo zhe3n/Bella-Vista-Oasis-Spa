@@ -172,7 +172,7 @@ function cl_history(PDO $pdo, int $cid): array
 
 function cl_tx_label(array $r): string
 {
-    if ($r['transaction_type'] === 'earned' && $r['reference_type'] === 'payment') return 'Appointment Completed';
+    if ($r['transaction_type'] === 'earned' && in_array($r['reference_type'], ['payment', 'appointment'], true)) return 'Appointment Completed';
     return CL_TYPE_LABELS[$r['transaction_type']] ?? ucfirst((string)$r['transaction_type']);
 }
 

@@ -493,6 +493,9 @@ function bill_sync_status(PDO $pdo, int $id, string $emptyStatus): void
         $ps = 'deposit';
     }
     $pdo->prepare('UPDATE appointments SET payment_status = ? WHERE id = ?')->execute([$ps, $id]);
+    if ($ps === 'paid') {
+        appt_award_loyalty($pdo, $id);
+    }
 }
 
 function bill_new_ref(): string

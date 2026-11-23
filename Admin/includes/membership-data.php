@@ -623,51 +623,104 @@ function ml_balance(PDO $pdo, int $cid): int
     return (int)$st->fetchColumn();
 }
 
-function ml_sync_earnings(PDO $pdo, ?int $admin = null): array
+function ml_award_appointment(PDO $pdo, int $apptId, ?int $admin = null, bool $force = false): array
 {
-    $set = ml_settings($pdo);
-    $tiers = ml_tiers_raw($pdo);
-    $members = [];
-    foreach (ml_members_raw($pdo, $tiers) as $m) {
-        if ($m['status'] === 'active') {
-            $members[$m['customer_id']] = $m;
+    $skip = static fn(string $why): array => ['ok' => true, 'awarded' => false, 'points' => 0, 'reason' => $why];
+    $own = false;
+    try {
+        if (!ml_ready($pdo)) {
+            return $skip('loyalty_not_ready');
         }
-    }
-    if (!$members) {
-        return ['ok' => true, 'awarded' => 0, 'points' => 0];
-    }
-    $sql = "SELECT p.id AS pid, p.customer_id, p.amount, p.payment_date, a.id AS aid
-            FROM payments p JOIN appointments a ON a.id = p.appointment_id
-            WHERE p.payment_status = 'paid' AND a.appointment_status = 'completed'
-              AND NOT EXISTS (SELECT 1 FROM loyalty_transactions l WHERE l.reference_type = 'payment' AND l.reference_id = p.id AND l.transaction_type = 'earned')
-            ORDER BY p.id";
-    $n = 0;
-    $total = 0;
-    foreach ($pdo->query($sql)->fetchAll() as $r) {
-        $cid = (int)$r['customer_id'];
-        $m = $members[$cid] ?? null;
-        if (!$m) {
-            continue;
+        $set = ml_settings($pdo);
+        if (!$force && !$set['auto_award']) {
+            return $skip('auto_award_off');
         }
-        $pdate = $r['payment_date'] ? substr((string)$r['payment_date'], 0, 10) : null;
-        if ($m['start'] && $pdate && $pdate < $m['start']) {
-            continue;
-        }
-        $mult = $m['tier_id'] ? ($tiers[$m['tier_id']]['multiplier'] ?? 1.0) : 1.0;
-        $pts = (int)floor(((float)$r['amount'] / $set['peso_per_point']) * $mult);
-        if ($pts < 1) {
-            continue;
-        }
-        try {
+        $own = !$pdo->inTransaction();
+        if ($own) {
             $pdo->beginTransaction();
-            ml_insert_tx($pdo, $cid, 'earned', $pts, 'payment', (int)$r['pid'], 'Completed appointment ' . appt_code((int)$r['aid']) . ' · ' . $m['tier'] . ' ' . rtrim(rtrim(number_format($mult, 2), '0'), '.') . 'x', null, $admin, $r['payment_date'] ?: null);
-            $pdo->commit();
-            $n++;
-            $total += $pts;
-        } catch (Throwable $e) {
-            if ($pdo->inTransaction()) {
+        }
+        $st = $pdo->prepare('SELECT id, customer_id, appointment_status, payment_status FROM appointments WHERE id = ? FOR UPDATE');
+        $st->execute([$apptId]);
+        $a = $st->fetch();
+        if (!$a || $a['appointment_status'] !== 'completed' || $a['payment_status'] !== 'paid') {
+            if ($own) {
                 $pdo->rollBack();
             }
+            return $skip('not_completed_and_fully_paid');
+        }
+        $cid = (int)$a['customer_id'];
+        ml_lock_customer($pdo, $cid);
+        $dupe = $pdo->prepare("SELECT COUNT(*) FROM loyalty_transactions WHERE transaction_type = 'earned' AND ((reference_type = 'appointment' AND reference_id = ?) OR (reference_type = 'payment' AND reference_id IN (SELECT id FROM payments WHERE appointment_id = ?)))");
+        $dupe->execute([$apptId, $apptId]);
+        if ((int)$dupe->fetchColumn() > 0) {
+            if ($own) {
+                $pdo->rollBack();
+            }
+            return $skip('already_awarded');
+        }
+        $m = ml_member($pdo, $cid);
+        if (!$m || $m['status'] !== 'active') {
+            if ($own) {
+                $pdo->rollBack();
+            }
+            return $skip('no_active_membership');
+        }
+        $pay = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) AS amt, MAX(payment_date) AS last_date FROM payments WHERE appointment_id = ? AND payment_status IN ('paid', 'deposit')");
+        $pay->execute([$apptId]);
+        $row = $pay->fetch();
+        $amount = round((float)$row['amt'], 2);
+        $pdate = $row['last_date'] ? substr((string)$row['last_date'], 0, 10) : null;
+        if ($amount <= 0) {
+            if ($own) {
+                $pdo->rollBack();
+            }
+            return $skip('no_paid_amount');
+        }
+        if ($m['start'] && $pdate && $pdate < $m['start']) {
+            if ($own) {
+                $pdo->rollBack();
+            }
+            return $skip('paid_before_membership_start');
+        }
+        $tiers = ml_tiers_raw($pdo);
+        $mult = $m['tier_id'] ? ($tiers[$m['tier_id']]['multiplier'] ?? 1.0) : 1.0;
+        $pts = (int)floor(($amount / $set['peso_per_point']) * $mult);
+        if ($pts < 1) {
+            if ($own) {
+                $pdo->rollBack();
+            }
+            return $skip('below_one_point');
+        }
+        $mtxt = rtrim(rtrim(number_format($mult, 2), '0'), '.');
+        $notes = 'Paid PHP ' . number_format($amount, 2) . ' / PHP ' . $set['peso_per_point'] . ' per point x ' . $mtxt . 'x ' . $m['tier'] . ' multiplier = ' . $pts . ' points (rounded down)';
+        ml_insert_tx($pdo, $cid, 'earned', $pts, 'appointment', $apptId, 'Completed appointment ' . appt_code($apptId) . ' · ' . $m['tier'] . ' ' . $mtxt . 'x', $notes, $admin);
+        if ($own) {
+            $pdo->commit();
+        }
+        return ['ok' => true, 'awarded' => true, 'points' => $pts, 'customer_id' => $cid, 'amount' => $amount, 'multiplier' => $mult, 'reason' => 'awarded'];
+    } catch (Throwable $e) {
+        if ($own && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('[BVO ml_award_appointment] ' . $e->getMessage());
+        return $skip('error');
+    }
+}
+
+function ml_sync_earnings(PDO $pdo, ?int $admin = null): array
+{
+    $sql = "SELECT a.id FROM appointments a
+            WHERE a.appointment_status = 'completed' AND a.payment_status = 'paid'
+              AND NOT EXISTS (SELECT 1 FROM loyalty_transactions l WHERE l.transaction_type = 'earned' AND l.reference_type = 'appointment' AND l.reference_id = a.id)
+              AND NOT EXISTS (SELECT 1 FROM loyalty_transactions l JOIN payments p ON p.id = l.reference_id WHERE l.transaction_type = 'earned' AND l.reference_type = 'payment' AND p.appointment_id = a.id)
+            ORDER BY a.id";
+    $n = 0;
+    $total = 0;
+    foreach ($pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN) as $id) {
+        $r = ml_award_appointment($pdo, (int)$id, $admin, true);
+        if (!empty($r['awarded'])) {
+            $n++;
+            $total += $r['points'];
         }
     }
     return ['ok' => true, 'awarded' => $n, 'points' => $total];

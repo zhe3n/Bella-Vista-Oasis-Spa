@@ -644,6 +644,16 @@ function appt_save(PDO $pdo, array $in, ?int $id): array
     ];
 }
 
+function appt_award_loyalty(PDO $pdo, int $apptId): void
+{
+    try {
+        require_once __DIR__ . '/membership-data.php';
+        ml_award_appointment($pdo, $apptId, (int)($_SESSION['admin_id'] ?? 0) ?: null);
+    } catch (Throwable $e) {
+        error_log('[BVO appt_award_loyalty] ' . $e->getMessage());
+    }
+}
+
 function appt_pay_methods(): array
 {
     return ['Cash', 'GCash', 'Maya', 'Card', 'Bank Transfer'];
@@ -699,6 +709,7 @@ function appt_record_payment(PDO $pdo, int $id, array $in): array
             ->execute([$id, (int)$a['customer_id'], $balance, $method, now()]);
         $pdo->prepare("UPDATE appointments SET payment_status = 'paid' WHERE id = ?")->execute([$id]);
         $pdo->commit();
+        appt_award_loyalty($pdo, $id);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -750,6 +761,9 @@ function appt_transition(PDO $pdo, int $id, string $action): array
             $pdo->prepare('UPDATE appointments SET appointment_status = ? WHERE id = ?')->execute([$map[$action]['to'], $id]);
         }
         $pdo->commit();
+        if ($action === 'complete') {
+            appt_award_loyalty($pdo, $id);
+        }
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
