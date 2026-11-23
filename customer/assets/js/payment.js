@@ -9,20 +9,23 @@
     function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
     function peso(n) { return '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
-    var step2 = $('#pvStep2'), step3 = $('#pvStep3'), amount = $('#pvAmount'), msg = $('#pvMsg');
+    var step2 = $('#pvStep2'), step3 = $('#pvStep3'), spa = $('#pvSpa'), amount = $('#pvAmount'), msg = $('#pvMsg');
 
     function chosen(name) { var n = $('input[name="' + name + '"]:checked', form); return n ? n.value : ''; }
     function required() {
         var t = chosen('payment_type');
         if (t === 'full_payment') { return { req: data.total, rem: 0, label: 'Full Payment' }; }
+        if (t === 'balance' && data.balance) { return { req: data.balance, rem: 0, label: 'Remaining Balance' }; }
         if (t === 'downpayment' && data.down) { return { req: data.down, rem: data.downRem, label: 'Downpayment' }; }
         return null;
     }
     function refresh() {
         var r = required();
-        $('#sumOpt').textContent = r ? r.label : '—';
-        $('#sumReq').textContent = r ? peso(r.req) : '—';
-        $('#sumRem').textContent = r ? peso(r.rem) : '—';
+        var isSpa = chosen('payment_type') === 'pay_at_spa';
+        if (spa) { spa.hidden = !isSpa; }
+        $('#sumOpt').textContent = isSpa ? 'Pay at Spa (Cash)' : (r ? r.label : '—');
+        $('#sumReq').textContent = isSpa ? peso(0) : (r ? peso(r.req) : '—');
+        $('#sumRem').textContent = isSpa ? peso(data.total) + ' (due at spa)' : (r ? peso(r.rem) : '—');
         step2.hidden = !r;
         step3.hidden = !(r && chosen('payment_method'));
         $$('.js-required').forEach(function (n) { n.textContent = r ? peso(r.req) : 'the amount shown'; });
@@ -54,7 +57,8 @@
 
     form.addEventListener('submit', function (ev) {
         var r = required(), problem = '';
-        if (!r) { problem = 'Choose Downpayment or Full Payment.'; }
+        if (chosen('payment_type') === 'pay_at_spa') { return; }
+        if (!r) { problem = 'Choose how you want to pay.'; }
         else if (!chosen('payment_method')) { problem = 'Choose a payment method.'; }
         else if (!/^\d+(\.\d{1,2})?$/.test(amount.value.replace(/[,\s]/g, '')) || Math.abs(Number(amount.value.replace(/[,\s]/g, '')) - r.req) > 0.004) { problem = 'The amount must be exactly ' + peso(r.req) + '.'; }
         else if (($('#pvRef').value || '').trim().length < 5) { problem = 'Enter the transaction reference number from your receipt.'; }

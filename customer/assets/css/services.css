@@ -460,17 +460,451 @@
 
 /* ---------- Layout fixes ---------- */
 /* Room photos keep the sign at the top of the picture in view */
-.sv-room img { object-position: center 22%; }
+.sv-room img {
+  object-position: center 22%;
+}
 
 /* Add-ons: centred rows, no lone card left at the end */
-.sv-addons { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; --cols: 4; }
-.sv-addon { flex: 0 0 calc((100% - (var(--cols) - 1) * 16px) / var(--cols)); min-width: 0; }
+.sv-addons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  --cols: 4;
+}
+.sv-addon {
+  flex: 0 0 calc((100% - (var(--cols) - 1) * 16px) / var(--cols));
+  min-width: 0;
+}
 
 /* Pricing table: readable treatment names, booking button never wraps */
-.sv-table { table-layout: fixed; }
-.sv-table col.c-treat { width: 24%; }
-.sv-table col.c-dur { width: 11%; }
-.sv-table col.c-price { width: 10%; }
-.sv-table col.c-book { width: 138px; }
-.sv-table td:last-child, .sv-table th:last-child { text-align: right; }
-.sv-table .lp-btn { white-space: nowrap; padding-inline: 20px; }
+.sv-table {
+  table-layout: fixed;
+}
+.sv-table col.c-treat {
+  width: 24%;
+}
+.sv-table col.c-dur {
+  width: 11%;
+}
+.sv-table col.c-price {
+  width: 10%;
+}
+.sv-table col.c-book {
+  width: 138px;
+}
+.sv-table td:last-child,
+.sv-table th:last-child {
+  text-align: right;
+}
+.sv-table .lp-btn {
+  white-space: nowrap;
+  padding-inline: 20px;
+}
+
+/* ===== Services & Rates visual refinement ===== */
+.sv {
+  --sv-shadow: 0 10px 30px rgba(152, 107, 194, 0.1);
+  --sv-shadow-hover: 0 18px 40px rgba(152, 107, 194, 0.2);
+  --sv-gold: #a97a2f;
+}
+.sv-intro {
+  padding: 64px 0 8px;
+}
+.sv-intro-grid {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+  gap: 56px;
+}
+.sv-intro h1 {
+  font-size: clamp(34px, 4.4vw, 54px);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  margin-bottom: 18px;
+}
+.sv-intro .lp-lead {
+  font-size: 16.5px;
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+.sv-note {
+  font-size: 14px;
+  line-height: 1.65;
+  padding: 4px 0 4px 16px;
+}
+.sv-indicators {
+  padding: 26px 28px;
+  gap: 0;
+  border-radius: 24px;
+  box-shadow: var(--sv-shadow);
+}
+.sv-indicators li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.sv-indicators li:first-child {
+  padding-top: 0;
+}
+.sv-indicators li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.sv-indicators strong {
+  font-size: 14.5px;
+  margin-bottom: 2px;
+}
+.sv-indicators small {
+  font-size: 12.5px;
+}
+
+.sv .lp-section {
+  padding-top: 88px;
+}
+.sv .lp-head {
+  margin-bottom: 44px;
+}
+.sv .lp-head p {
+  font-size: 15px;
+  line-height: 1.65;
+}
+.sv .lp-eyebrow {
+  font-size: 11.5px;
+}
+
+.sv-rooms {
+  gap: 26px;
+}
+.sv-room {
+  border-radius: 20px;
+  box-shadow: var(--sv-shadow);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+.sv-room:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--sv-shadow-hover);
+  border-color: var(--lavender);
+}
+.sv-room img {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center 30%;
+  background: #f7ecf6;
+}
+.sv-room-body {
+  padding: 20px 22px 22px;
+  gap: 10px;
+}
+.sv-room-top {
+  align-items: flex-start;
+}
+.sv-room-top h3 {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.sv-room-status {
+  white-space: nowrap;
+  font-size: 11px;
+  padding: 4px 11px;
+}
+.sv-room-type {
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  color: #c2467f;
+}
+.sv-room p {
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.sv-room-tags {
+  gap: 7px;
+}
+.sv-room-tags span {
+  font-size: 11.5px;
+  padding: 4px 11px;
+  background: #fdf7fc;
+}
+.sv-room-foot {
+  padding-top: 14px;
+  font-size: 13px;
+}
+.sv-room-foot b {
+  font-size: 16px;
+  color: var(--sv-gold);
+}
+
+.sv-addons {
+  gap: 20px;
+}
+.sv-addon {
+  flex-basis: calc((100% - (var(--cols) - 1) * 20px) / var(--cols));
+  padding: 24px;
+  border-radius: 20px;
+  gap: 8px;
+  box-shadow: var(--sv-shadow);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.sv-addon:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--sv-shadow-hover);
+}
+.sv-addon h3 {
+  font-size: 15.5px;
+  margin-top: 8px;
+}
+.sv-addon p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.sv-addon-foot {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.sv-addon-foot b {
+  font-size: 16px;
+  color: var(--sv-gold);
+}
+.sv-addon-foot small {
+  font-size: 11.5px;
+}
+.sv-addon-empty {
+  font-size: 13.5px;
+}
+
+.sv-policies {
+  margin-top: 96px;
+  padding: 80px 0;
+}
+.sv-pol-head {
+  margin-bottom: 42px;
+}
+.sv-pol-grid {
+  gap: 22px;
+}
+.sv-pol-grid article {
+  padding: 28px 26px;
+  border-radius: 22px;
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease;
+}
+.sv-pol-grid article:hover {
+  transform: translateY(-3px);
+  background: rgba(255, 255, 255, 0.2);
+}
+.sv-pol-grid h3 {
+  font-size: 16.5px;
+  margin: 16px 0 12px;
+  line-height: 1.3;
+}
+.sv-pol-grid ul {
+  font-size: 14px;
+  line-height: 1.65;
+  padding-left: 18px;
+}
+.sv-pol-grid li {
+  margin-bottom: 8px;
+}
+.sv-pol-grid li::marker {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.sv-table-wrap {
+  border-radius: 26px;
+  padding: 12px 30px 18px;
+  box-shadow: var(--sv-shadow);
+  overflow: hidden;
+}
+.sv-table {
+  font-size: 14px;
+}
+.sv-table th {
+  padding: 18px 14px;
+  font-size: 11.5px;
+}
+.sv-table td {
+  padding: 22px 14px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.sv-table td:first-child {
+  color: var(--text);
+}
+.sv-table td strong {
+  font-size: 19px;
+  line-height: 1.25;
+  margin-bottom: 6px;
+}
+.sv-table td small {
+  font-size: 11px;
+}
+.sv-table td.sv-t-price {
+  color: var(--sv-gold);
+}
+.sv-table tbody tr:hover {
+  background: rgba(244, 190, 213, 0.22);
+}
+.sv-t-price {
+  font-size: 21px;
+}
+
+.sv-book-page {
+  padding-top: 54px;
+}
+
+.cu-footer {
+  margin-top: 96px;
+  background: #fff;
+}
+.cu-footer-grid {
+  grid-template-columns: 1.15fr 1fr 1.1fr 1.15fr;
+  gap: 48px;
+  padding: 56px 24px 40px;
+  align-items: start;
+}
+.cu-footer h3 {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  margin-bottom: 14px;
+  color: var(--text);
+}
+.cu-footer-brand .serif {
+  font-size: 22px;
+}
+.cu-footer-text {
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.cu-footer-text.tight {
+  margin-bottom: 4px;
+}
+.cu-footer-strong {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.cu-footer-hours {
+  gap: 7px;
+}
+.cu-footer-hours > div {
+  font-size: 12.5px;
+}
+.cu-newsletter {
+  margin-top: 14px;
+}
+.cu-footer-bar {
+  padding: 20px 24px 28px;
+  font-size: 12px;
+  align-items: center;
+}
+.cu-footer-links a {
+  font-size: 11px;
+}
+
+/* ===== Minor readability refinements ===== */
+.bvh-links a {
+  color: #5a4561;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+.bvh-links a:hover,
+.bvh-links a.active {
+  color: var(--purple);
+}
+@media (min-width: 1240px) {
+  .bvh-links a {
+    font-size: 13.5px;
+  }
+}
+
+.sv-room p {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.sv-room-foot {
+  font-size: 13.5px;
+}
+.sv-room-foot b {
+  font-size: 17px;
+  font-weight: 700;
+}
+.sv-addon p {
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.sv-addon-foot b {
+  font-size: 17.5px;
+  font-weight: 700;
+}
+.sv-addon-foot small {
+  font-size: 12px;
+}
+
+.sv-room {
+  height: 100%;
+}
+.sv-room img {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+}
+.sv-room-body {
+  flex: 1;
+}
+.sv-room-tags {
+  align-content: flex-start;
+}
+.sv-addon {
+  align-self: stretch;
+}
+.sv-addon-foot {
+  margin-top: auto;
+}
+.sv-addon p {
+  flex: 1 1 auto;
+}
+
+.sv-table {
+  font-size: 14.5px;
+}
+.sv-table th {
+  font-size: 12px;
+  color: #6f4a9a;
+  letter-spacing: 0.12em;
+}
+.sv-table td {
+  color: #5f4d66;
+  line-height: 1.7;
+}
+.sv-table td strong {
+  font-size: 19.5px;
+  color: var(--text);
+}
+.sv-table td small {
+  font-size: 11.5px;
+}
+.sv-table td.sv-t-price,
+.sv-t-price {
+  font-size: 23px;
+  font-weight: 700;
+  color: #8f6120;
+  letter-spacing: 0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.sv-table td:nth-child(2) {
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+.sv-table td {
+  vertical-align: middle;
+}
+.sv-table .lp-btn {
+  min-width: 112px;
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+}

@@ -20,25 +20,32 @@ if (!$a) {
 $s        = pv_state($pdo, $a);
 $row      = $s['row'];
 $total    = round((float)$a['total_amount'], 2);
+$extra    = round((float)$a['extra_person_fee'], 2);
 $pct      = pv_deposit_percent($pdo);
 $down     = pv_amounts($total, 'downpayment', $pct);
 $full     = pv_amounts($total, 'full_payment', $pct);
+$bal      = pv_amounts($total, 'balance', $pct, $s['balance']);
 $channels = pv_channels($pdo);
 $code     = pv_code($id);
-$justSent = ($_GET['submitted'] ?? '') === '1' && $s['state'] === 'pending';
-$canPay   = in_array($s['state'], ['open', 'rejected'], true);
+$state    = $s['state'];
+$canPay   = in_array($state, ['open', 'spa', 'rejected', 'partial'], true) && $s['balance'] > 0.004;
+$isBal    = $state === 'partial';
+$justSent = ($_GET['submitted'] ?? '') === '1' && $state === 'pending';
+$justSpa  = ($_GET['spa'] ?? '') === '1' && $state === 'spa';
 
 $pre = ['type' => '', 'method' => '', 'amount' => '', 'reference' => ''];
-if ($row && $s['state'] === 'rejected') {
-    $pre = ['type' => (string)$row['payment_type'], 'method' => (string)$row['payment_method'], 'amount' => '', 'reference' => ''];
+if ($s['last_rejected'] && $row) {
+    $pre['type']   = (string)$row['payment_type'];
+    $pre['method'] = (string)$row['payment_method'];
 }
+if ($isBal) $pre['type'] = 'balance';
 foreach (['type' => 'payment_type', 'method' => 'payment_method', 'amount' => 'amount', 'reference' => 'reference'] as $k => $f) {
     if (cu_old($f) !== '') $pre[$k] = cu_old($f);
 }
 cu_clear_old();
 
 $pageTitle   = 'Payment';
-$activeNav   = 'sanctuary';
+$activeNav   = 'payments';
 $pageStyles  = ['booking.css', 'booking-responsive.css', 'payment.css'];
 $pageScripts = ['payment.js'];
 $jsonFlags   = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
@@ -57,7 +64,7 @@ require __DIR__ . '/includes/header.php';
     <section class="bk-card pv-done" role="status">
         <div class="bk-check" aria-hidden="true">&#10003;</div>
         <h2 class="bk-h2">Payment proof submitted</h2>
-        <p class="bk-lead">Thank you. Our team will check your screenshot, amount and reference number. Your payment is <strong>not yet confirmed</strong>; its status stays <em>Pending Verification</em> until we approve it.</p>
+        <p class="bk-lead">Thank you. Our team will check your screenshot, amount and reference number. Your payment is <strong>not yet confirmed</strong>; its status stays <em>Pending Verification</em> until we approve it, and your booking is confirmed once it is.</p>
         <dl class="bk-dl pv-dl">
             <div><dt>Reservation</dt><dd><?= e($code) ?></dd></div>
             <div><dt>Option</dt><dd><?= e(PV_TYPES[(string)$row['payment_type']] ?? '') ?></dd></div>
@@ -72,20 +79,29 @@ require __DIR__ . '/includes/header.php';
         </div>
     </section>
 
+<?php elseif ($justSpa): ?>
+    <section class="bk-card pv-done" role="status">
+        <div class="bk-check" aria-hidden="true">&#10003;</div>
+        <h2 class="bk-h2">You will pay at the spa</h2>
+        <p class="bk-lead">Please bring <strong><?= pv_money($total) ?></strong> in cash on the day of your visit. Your payment is <strong>not paid yet</strong>; our front desk records it when you pay. Your booking is confirmed by our team under the usual reservation rules.</p>
+        <div class="bk-done-actions">
+            <a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/payments.php')) ?>">View My Payments</a>
+            <a class="bk-btn bk-btn-line" href="<?= e(cu_url('/payment.php?id=' . $id)) ?>">Pay Online Instead</a>
+        </div>
+    </section>
+
 <?php elseif (!$canPay): ?>
     <section class="bk-card pv-state">
-        <?php if ($s['state'] === 'pending'): ?>
+        <?php if ($state === 'pending' && $row): ?>
             <h2 class="bk-h2">Awaiting verification</h2>
-            <p class="bk-lead">You submitted <strong><?= pv_money((float)$row['amount']) ?></strong> via <?= e((string)$row['payment_method']) ?> (ref <?= e((string)$row['external_reference']) ?>). We will confirm it shortly.</p>
-        <?php elseif ($s['state'] === 'settled'): ?>
-            <h2 class="bk-h2">Fully paid</h2>
+            <p class="bk-lead">You submitted <strong><?= pv_money((float)$row['amount']) ?></strong> (<?= e(PV_TYPES[(string)$row['payment_type']] ?? '') ?>) via <?= e((string)$row['payment_method']) ?> (ref <?= e((string)$row['external_reference']) ?>). We will confirm it shortly.</p>
+        <?php elseif ($state === 'settled'): ?>
+            <h2 class="bk-h2">Approved &middot; Paid in full</h2>
             <p class="bk-lead">This reservation is paid in full. Thank you!</p>
-        <?php elseif ($s['state'] === 'partial'): ?>
-            <h2 class="bk-h2">Downpayment received</h2>
-            <p class="bk-lead">We received <strong><?= pv_money($s['received']) ?></strong>. Your remaining balance of <strong><?= pv_money($s['balance']) ?></strong> is settled at the spa on the day of your visit.</p>
         <?php else: ?>
             <h2 class="bk-h2">Payment unavailable</h2>
             <p class="bk-lead"><?= e($s['reason'] ?: 'This reservation cannot accept an online payment.') ?></p>
+            <?php if ($s['balance'] > 0.004 && $state === 'closed' && $s['received'] > 0): ?><p class="bk-note">Outstanding balance: <?= pv_money($s['balance']) ?>, payable at the front desk.</p><?php endif; ?>
         <?php endif; ?>
         <div class="bk-done-actions">
             <a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/payments.php')) ?>">View My Payments</a>
@@ -94,18 +110,26 @@ require __DIR__ . '/includes/header.php';
     </section>
 
 <?php else: ?>
-    <?php if ($s['state'] === 'rejected' && $row): ?>
+    <?php if ($s['last_rejected'] && $row): ?>
     <div class="pv-reject" role="alert">
         <strong>Your last payment proof was rejected.</strong>
         <span>Reason: <?= e((string)$row['rejection_reason']) ?></span>
-        <span>Please send a corrected proof below. Nothing has been charged against your reservation.</span>
+        <span>Please send corrected proof below. Your earlier submission stays on record and nothing has been charged against your reservation.</span>
+    </div>
+    <?php endif; ?>
+    <?php if ($state === 'spa'): ?>
+    <div class="pv-reject pv-info" role="status">
+        <strong>You chose to pay at the spa.</strong>
+        <span>Nothing is paid yet. You can keep this choice, or pay online now using the options below.</span>
+    </div>
+    <?php elseif ($isBal): ?>
+    <div class="pv-reject pv-info" role="status">
+        <strong>Downpayment received: <?= pv_money($s['received']) ?></strong>
+        <span>You can pay the remaining <?= pv_money($s['balance']) ?> online below, or settle it at the spa on your visit.</span>
     </div>
     <?php endif; ?>
 
-    <form class="pv-form" id="pvForm" method="post" action="<?= e(cu_url('/auth/payment-process.php')) ?>" enctype="multipart/form-data" novalidate
-          data-total="<?= e(number_format($total, 2, '.', '')) ?>"
-          data-pct="<?= $pct !== null ? e((string)$pct) : '' ?>"
-          data-down="<?= $down ? e(number_format($down['required'], 2, '.', '')) : '' ?>">
+    <form class="pv-form" id="pvForm" method="post" action="<?= e(cu_url('/auth/payment-process.php')) ?>" enctype="multipart/form-data" novalidate>
         <?= csrf_field() ?>
         <input type="hidden" name="appointment_id" value="<?= (int)$id ?>">
 
@@ -113,25 +137,51 @@ require __DIR__ . '/includes/header.php';
             <div class="pv-steps">
                 <section class="bk-card">
                     <p class="bk-label-sm">Step 1</p>
-                    <h2 class="bk-h2">Choose how much to pay now</h2>
-                    <div class="pv-options" role="radiogroup" aria-label="Payment option">
+                    <h2 class="bk-h2"><?= $isBal ? 'Pay your remaining balance' : 'Choose how you want to pay' ?></h2>
+                    <div class="pv-options pv-options-3" role="radiogroup" aria-label="Payment option">
+                    <?php if ($isBal): ?>
+                        <label class="pv-opt">
+                            <input type="radio" name="payment_type" value="balance" <?= $pre['type'] === 'balance' ? 'checked' : '' ?>>
+                            <span class="pv-opt-body">
+                                <b>Pay Remaining Balance</b>
+                                <em><?= pv_money($s['balance']) ?> now</em>
+                                <small>Completes your payment in full.</small>
+                            </span>
+                        </label>
+                    <?php else: ?>
                         <label class="pv-opt<?= $down ? '' : ' is-off' ?>">
                             <input type="radio" name="payment_type" value="downpayment" <?= $down ? '' : 'disabled' ?> <?= $pre['type'] === 'downpayment' ? 'checked' : '' ?>>
                             <span class="pv-opt-body">
-                                <b>Downpayment<?= $pct !== null ? ' (' . e(rtrim(rtrim(number_format($pct, 2), '0'), '.')) . '%)' : '' ?></b>
-                                <em><?= $down ? pv_money($down['required']) . ' now' : 'Not available right now' ?></em>
-                                <small><?= $down ? 'Pay the rest (' . pv_money($down['remaining']) . ') at the spa.' : 'Please choose Full Payment.' ?></small>
+                                <b>Pay Downpayment<?= $pct !== null ? ' (' . e(rtrim(rtrim(number_format($pct, 2), '0'), '.')) . '%)' : '' ?></b>
+                                <em><?= $down ? pv_money($down['required']) . ' now' : 'Not available' ?></em>
+                                <small><?= $down ? 'Pay the rest (' . pv_money($down['remaining']) . ') at the spa.' : 'Please choose another option.' ?></small>
                             </span>
                         </label>
                         <label class="pv-opt">
                             <input type="radio" name="payment_type" value="full_payment" <?= $pre['type'] === 'full_payment' ? 'checked' : '' ?>>
                             <span class="pv-opt-body">
-                                <b>Full Payment (100%)</b>
+                                <b>Pay Full Amount</b>
                                 <em><?= pv_money($total) ?> now</em>
                                 <small>Nothing left to pay on arrival.</small>
                             </span>
                         </label>
+                        <label class="pv-opt">
+                            <input type="radio" name="payment_type" value="pay_at_spa" <?= ($pre['type'] === 'pay_at_spa' || $state === 'spa') ? 'checked' : '' ?>>
+                            <span class="pv-opt-body">
+                                <b>Pay at Spa (Cash)</b>
+                                <em><?= pv_money(0) ?> now</em>
+                                <small>Pay <?= pv_money($total) ?> in cash at the front desk.</small>
+                            </span>
+                        </label>
+                    <?php endif; ?>
                     </div>
+                </section>
+
+                <section class="bk-card" id="pvSpa" hidden>
+                    <p class="bk-label-sm">Pay at Spa</p>
+                    <h2 class="bk-h2">Pay in cash when you arrive</h2>
+                    <p class="bk-lead">No screenshot or reference number is needed. Please bring <strong><?= pv_money($total) ?></strong> on the day of your visit. This reservation is <strong>not paid</strong> until our front desk receives and records your payment.</p>
+                    <div class="bk-actions"><button type="submit" class="bk-btn bk-btn-primary" id="pvSpaBtn"><?= $state === 'spa' ? 'Keep Pay at Spa' : 'Confirm Pay at Spa' ?></button></div>
                 </section>
 
                 <section class="bk-card" id="pvStep2" hidden>
@@ -172,8 +222,8 @@ require __DIR__ . '/includes/header.php';
                             <img id="pvPreview" class="pv-preview" alt="Screenshot preview" hidden></div>
                     </div>
                     <p class="bk-msg" id="pvMsg" role="alert"></p>
-                    <div class="bk-actions"><button type="submit" class="bk-btn bk-btn-primary" id="pvSubmit"><?= $s['state'] === 'rejected' ? 'Resubmit Payment Proof' : 'Submit Payment Proof' ?></button></div>
-                    <p class="bk-note">Submitting proof does not confirm your payment. Our team verifies every screenshot and reference number first.</p>
+                    <div class="bk-actions"><button type="submit" class="bk-btn bk-btn-primary" id="pvSubmit"><?= $s['last_rejected'] ? 'Resubmit Payment Proof' : 'Submit Payment Proof' ?></button></div>
+                    <p class="bk-note">Submitting proof does not confirm your payment. Our team verifies every screenshot and reference number first, then confirms your booking.</p>
                 </section>
             </div>
 
@@ -181,6 +231,8 @@ require __DIR__ . '/includes/header.php';
                 <p class="bk-label-sm">Payment Summary</p>
                 <dl class="bk-dl">
                     <div><dt>Total appointment amount</dt><dd><?= pv_money($total) ?></dd></div>
+                    <?php if ($extra > 0): ?><div><dt>Includes extra guest charge</dt><dd><?= pv_money($extra) ?></dd></div><?php endif; ?>
+                    <?php if ($s['received'] > 0): ?><div><dt>Already paid</dt><dd><?= pv_money($s['received']) ?></dd></div><?php endif; ?>
                     <div><dt>Selected option</dt><dd id="sumOpt">&mdash;</dd></div>
                     <div><dt>Remaining balance</dt><dd id="sumRem">&mdash;</dd></div>
                 </dl>
@@ -191,5 +243,5 @@ require __DIR__ . '/includes/header.php';
     </form>
 <?php endif; ?>
 </main>
-<script type="application/json" id="pvData"><?= json_encode(['total' => $total, 'down' => $down ? $down['required'] : null, 'downRem' => $down ? $down['remaining'] : null], $jsonFlags) ?></script>
+<script type="application/json" id="pvData"><?= json_encode(['total' => $total, 'down' => $down ? $down['required'] : null, 'downRem' => $down ? $down['remaining'] : null, 'balance' => $bal ? $bal['required'] : null], $jsonFlags) ?></script>
 <?php require __DIR__ . '/includes/footer.php';

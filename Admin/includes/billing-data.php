@@ -662,6 +662,12 @@ function bill_settle(PDO $pdo, int $adminId, array $in): array
         $pid = bill_insert_payment($pdo, $apptId, $customerId, $amount, $method, 'paid', 'payment', $ref !== '' ? $ref : null, $adminId, $notes !== '' ? $notes : null, $key);
         bill_sync_status($pdo, $apptId, 'pending');
         $left = bill_figures($pdo, $apptId);
+        if (pv_ready($pdo)) {
+            /* audit trail: who received how much, and the balance before and after */
+            $after = $left ? (float)$left['balance'] : 0.0;
+            $pdo->prepare('UPDATE payments SET balance_before = ?, balance_after = ? WHERE id = ?')->execute([$balance, $after, $pid]);
+            pv_audit($pdo, $pid, $apptId, $method === 'Cash' ? 'cash' : 'received', $amount, $method . ' received at the front desk · balance ' . peso($balance) . ' to ' . peso($after), $adminId);
+        }
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {

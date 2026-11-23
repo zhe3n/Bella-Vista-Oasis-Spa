@@ -66,11 +66,23 @@ try {
             pay_out(['ok' => false, 'error' => 'Run database/payment_verification_migration.sql in phpMyAdmin first.'], 503);
         }
         $status = (string)($_GET['status'] ?? 'pending_verification');
-        pay_out(['ok' => true, 'status' => $status, 'rows' => pvx_list($pdo, $status), 'counts' => pvx_counts($pdo), 'can_decide' => bill_can_authorize()]);
+        $kind   = in_array($status, ['paid_full', 'pay_at_spa'], true) ? 'appts' : 'payments';
+        pay_out([
+            'ok'         => true,
+            'status'     => $status,
+            'kind'       => $kind,
+            'rows'       => $kind === 'appts' ? pvx_appts($pdo, $status) : pvx_list($pdo, $status),
+            'counts'     => pvx_counts($pdo),
+            'can_decide' => bill_can_authorize(),
+        ]);
     }
     if ($action === 'pv_detail') {
         $row = pv_ready($pdo) ? pvx_one($pdo, (int)($_GET['id'] ?? 0)) : null;
-        pay_out($row ? ['ok' => true, 'payment' => $row, 'history' => pvx_history($pdo, $row['id']), 'can_decide' => bill_can_authorize()] : ['ok' => false, 'error' => 'That payment submission no longer exists.']);
+        pay_out($row ? ['ok' => true, 'payment' => $row, 'summary' => pvx_summary($pdo, $row['appointment_id']), 'timeline' => pvx_timeline($pdo, $row['appointment_id']), 'can_decide' => bill_can_authorize()] : ['ok' => false, 'error' => 'That payment submission no longer exists.']);
+    }
+    if ($action === 'pv_appt') {
+        $sum = pv_ready($pdo) ? pvx_summary($pdo, (int)($_GET['id'] ?? 0)) : null;
+        pay_out($sum ? ['ok' => true, 'summary' => $sum, 'timeline' => pvx_timeline($pdo, (int)$sum['appointment_id']), 'can_decide' => bill_can_authorize()] : ['ok' => false, 'error' => 'That appointment no longer exists.']);
     }
     if ($action === 'folios') {
         pay_out(['ok' => true, 'folios' => bill_folio_list($pdo)]);

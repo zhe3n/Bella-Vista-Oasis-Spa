@@ -36,10 +36,10 @@ require __DIR__ . '/includes/header.php';
                 </div>
                 <span class="field-error" aria-live="polite"><?= e(cu_error('password')) ?></span>
             </div>
-            <div class="cu-row-between">
-                <label class="cu-check"><input type="checkbox" name="remember" value="1"><span>Remember this device for <?= (int)CUSTOMER_REMEMBER_DAYS ?> days</span></label>
-                <button type="button" class="cu-link cu-link-btn" id="magicToggle">Send Magic Link</button>
-            </div>
+                <div class="cu-row-between">
+                    <label class="cu-check"><input type="checkbox" name="remember" value="1"><span>Remember this device for <?= (int)CUSTOMER_REMEMBER_DAYS ?> days</span></label>
+                    <button type="button" class="cu-link cu-link-btn" id="magicToggle">Send Magic Link</button>
+                </div>
             <button type="submit" class="cu-btn cu-btn-primary cu-btn-lg"><span class="btn-label">Sign In to Sanctuary</span><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
         </form>
 

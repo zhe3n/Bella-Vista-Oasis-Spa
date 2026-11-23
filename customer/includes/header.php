@@ -37,9 +37,13 @@ if (!empty($_SESSION['customer_id'])) {
 
     <link rel="stylesheet" href="<?= e(cu_url('/assets/css/customer-responsive.css')) ?>?v=<?= e((string)@filemtime(__DIR__ . '/../assets/css/customer-responsive.css')) ?>">
 
+    <link rel="stylesheet" href="<?= e(cu_url('/assets/css/customer-header.css')) ?>?v=<?= e((string)@filemtime(__DIR__ . '/../assets/css/customer-header.css')) ?>">
+
     <?php foreach (($pageStyles ?? []) as $css): ?>
         <link rel="stylesheet" href="<?= e(cu_url('/assets/css/' . $css)) ?>?v=<?= e((string)@filemtime(__DIR__ . '/../assets/css/' . $css)) ?>">
     <?php endforeach; ?>
+
+    <script src="<?= e(cu_url('/assets/js/customer-header.js')) ?>?v=<?= e((string)@filemtime(__DIR__ . '/../assets/js/customer-header.js')) ?>" defer></script>
 
 </head>
 
@@ -80,109 +84,53 @@ if (!empty($_SESSION['customer_id'])) {
     </div>
 </div>
 
-<header class="cu-nav">
+<?php $bvhIn = !empty($_SESSION['customer_id']); ?>
+<header class="bvh" id="bvh">
+    <div class="bvh-in">
 
-    <div class="cu-nav-in">
-
-        <a class="cu-brand" href="<?= e(cu_url('/landing.php')) ?>">
-
-            <img src="<?= e(cu_url('/assets/images/bella-vista-logo.png')) ?>"
-                 alt="Bella Vista Oasis Spa logo"
-                 width="46"
-                 height="46">
-
+        <a class="bvh-brand" href="<?= e(cu_url('/landing.php')) ?>" aria-label="Bella Vista Oasis - Home">
+            <img src="<?= e(cu_url('/assets/images/bella-vista-logo.png')) ?>" alt="" width="46" height="46">
             <span>
                 <strong>Bella Vista</strong>
                 <small>Oasis Spa &amp; Sanctuary</small>
             </span>
-
         </a>
 
-        <button class="cu-nav-toggle"
-                type="button"
-                aria-expanded="false"
-                aria-controls="cuNav"
-                aria-label="Open menu">
-
-            <span></span>
-            <span></span>
-            <span></span>
-
+        <button class="bvh-toggle" type="button" aria-expanded="false" aria-controls="bvhNav" aria-label="Open menu">
+            <span></span><span></span><span></span>
         </button>
 
-        <nav id="cuNav" class="cu-nav-links" aria-label="Main">
+        <div class="bvh-panel" id="bvhNav">
+            <nav class="bvh-links" aria-label="Main">
+                <a href="<?= e(cu_url('/landing.php')) ?>"<?= $activeNav === 'home' ? ' class="active" aria-current="page"' : '' ?>>Home</a>
+                <a href="<?= e(cu_url('/services.php')) ?>"<?= $activeNav === 'services' ? ' class="active" aria-current="page"' : '' ?>>Services &amp; Rates</a>
+                <a href="<?= e(cu_url('/book-appointment.php')) ?>"<?= $activeNav === 'book' ? ' class="active" aria-current="page"' : '' ?>>Book Appointment</a>
+                <?php if ($bvhIn): ?>
+                    <a href="<?= e(cu_url('/qr-checkin.php')) ?>"<?= $activeNav === 'qr' ? ' class="active" aria-current="page"' : '' ?>>QR Check-In</a>
+                    <a href="<?= e(cu_url('/loyalty-rewards.php')) ?>"<?= $activeNav === 'loyalty' ? ' class="active" aria-current="page"' : '' ?>>Loyalty &amp; Rewards</a>
+                    <a href="<?= e(cu_url('/payments.php')) ?>"<?= $activeNav === 'payments' ? ' class="active" aria-current="page"' : '' ?>>My Payments</a>
+                <?php endif; ?>
+                <a href="<?= e(cu_url('/help-support.php')) ?>"<?= $activeNav === 'help' ? ' class="active" aria-current="page"' : '' ?>>Help / Support</a>
+            </nav>
 
-            <a href="<?= e(cu_url('/landing.php')) ?>"
-               class="<?= $activeNav === 'home' ? 'active' : '' ?>">
-                Home
-            </a>
-
-            <a href="<?= e(cu_url('/services.php')) ?>"
-               class="<?= $activeNav === 'services' ? 'active' : '' ?>">
-                Services &amp; Rates
-            </a>
-
-            <a href="<?= e(cu_url('/book-appointment.php')) ?>"
-               class="<?= $activeNav === 'book' ? 'active' : '' ?>">
-                Book Appointment
-            </a>
-
-            <a href="<?= e(cu_url('/qr-checkin.php')) ?>"
-               class="<?= $activeNav === 'qr' ? 'active' : '' ?>">
-                QR Check-In
-            </a>
-
-            <a href="<?= e(cu_url('/loyalty-rewards.php')) ?>"
-               class="<?= $activeNav === 'loyalty' ? 'active' : '' ?>">
-                Loyalty &amp; Rewards
-            </a>
-
-            <?php if (!empty($_SESSION['customer_id'])): ?>
-            <a href="<?= e(cu_url('/payments.php')) ?>"
-               class="<?= $activeNav === 'payments' ? 'active' : '' ?>">
-                My Payments
-            </a>
-            <?php endif; ?>
-
-            <a href="<?= e(cu_url('/help-support.php')) ?>"
-               class="<?= $activeNav === 'help' ? 'active' : '' ?>">
-                Help / Support
-            </a>
-
-            <?php if (!empty($_SESSION['customer_id'])): ?>
-
-                <a class="cu-nav-cta<?= $activeNav === 'sanctuary' ? ' is-active' : '' ?>"
-                   href="<?= e(cu_url('/dashboard.php')) ?>">
-                    My Sanctuary
-                </a>
-
-                <!-- LOGOUT BUTTON -->
-                <form class="cu-nav-logout-form"
-                      method="post"
-                      action="<?= e(cu_url('/auth/logout.php')) ?>">
-
-                    <?= csrf_field() ?>
-
-                    <button class="cu-nav-logout" type="submit">
-                        <span aria-hidden="true">↗</span>
-                        Log Out
-                    </button>
-
-                </form>
-
-            <?php else: ?>
-
-                <a class="cu-nav-cta"
-                   href="<?= e(cu_url('/register.php')) ?>">
-                    Enroll Guest
-                </a>
-
-            <?php endif; ?>
-
-        </nav>
+            <div class="bvh-actions">
+                <?php if ($bvhIn): ?>
+                    <a class="bvh-btn bvh-btn-grad<?= $activeNav === 'sanctuary' ? ' is-active' : '' ?>" href="<?= e(cu_url('/dashboard.php')) ?>">My Sanctuary</a>
+                    <form class="bvh-logout-form" method="post" action="<?= e(cu_url('/auth/logout.php')) ?>">
+                        <?= csrf_field() ?>
+                        <button class="bvh-logout" type="submit">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                            Log Out
+                        </button>
+                    </form>
+                <?php else: ?>
+                    <a class="bvh-btn bvh-btn-soft" href="<?= e(cu_url('/login.php')) ?>">Sign In</a>
+                    <a class="bvh-btn bvh-btn-grad" href="<?= e(cu_url('/register.php')) ?>">Enroll as Guest</a>
+                <?php endif; ?>
+            </div>
+        </div>
 
     </div>
-
 </header>
 <?php if ($pvBanner): ?>
 <div class="pv-banner<?= $pvBanner[0] === 'info' ? ' info' : '' ?>" role="status"><?= e($pvBanner[1]) ?> <a href="<?= e($pvBanner[2]) ?>"><?= e($pvBanner[3]) ?></a></div>

@@ -1,0 +1,337 @@
+/* Bella Vista Oasis - shared Luxury Minimalist Header (all customer pages). */
+
+/* slim top information bar */
+.cu-topbar {
+  background: linear-gradient(90deg, #986bc2, #e18bb9);
+  color: #fff;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+.cu-topbar-in {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 7px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.cu-topbar a {
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+  transition: opacity 0.2s;
+}
+.cu-topbar a:hover {
+  opacity: 0.8;
+}
+.cu-topbar-contact {
+  display: inline-flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* main bar */
+.bvh {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 6px 24px rgba(152, 107, 194, 0.08);
+}
+.bvh-in {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 10px 28px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.bvh-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.bvh-brand img {
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3.5px var(--blush);
+  transition: transform 0.3s;
+}
+.bvh-brand:hover img {
+  transform: rotate(-6deg) scale(1.04);
+}
+.bvh-brand strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text);
+}
+.bvh-brand small {
+  display: block;
+  margin-top: 4px;
+  font-size: 8.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--pink);
+}
+
+.bvh-panel {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 20px;
+}
+.bvh-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 auto;
+}
+.bvh-links a {
+  position: relative;
+  padding: 9px 13px;
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+  font: 600 13px var(--sans);
+  color: var(--text-2);
+  transition:
+    background 0.22s,
+    color 0.22s;
+}
+.bvh-links a:hover {
+  background: #f7e9f4;
+  color: var(--purple);
+}
+.bvh-links a.active {
+  background: #f3e8fa;
+  color: var(--purple);
+}
+.bvh-links a:focus-visible,
+.bvh-btn:focus-visible,
+.bvh-logout:focus-visible,
+.bvh-toggle:focus-visible {
+  outline: 3px solid rgba(152, 107, 194, 0.4);
+  outline-offset: 2px;
+}
+
+.bvh-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.bvh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 22px;
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+  font: 700 12.5px var(--sans);
+  letter-spacing: 0.02em;
+  transition:
+    transform 0.18s,
+    box-shadow 0.25s,
+    background 0.25s,
+    filter 0.25s;
+}
+.bvh-btn:hover {
+  transform: translateY(-2px);
+}
+.bvh-btn-soft {
+  background: #f3e8fa;
+  color: var(--purple);
+}
+.bvh-btn-soft:hover {
+  background: #ead8f6;
+}
+.bvh-btn-grad {
+  background: linear-gradient(90deg, #986bc2, #e18bb9);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(152, 107, 194, 0.32);
+}
+.bvh-btn-grad:hover {
+  box-shadow: 0 12px 26px rgba(152, 107, 194, 0.44);
+  filter: brightness(1.04);
+}
+.bvh-btn-grad.is-active {
+  box-shadow:
+    0 0 0 3px rgba(152, 107, 194, 0.22),
+    0 8px 20px rgba(152, 107, 194, 0.32);
+}
+
+.bvh-logout-form {
+  margin: 0;
+  display: inline-flex;
+}
+.bvh-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  border-radius: 999px;
+  cursor: pointer;
+  font: 600 12.5px var(--sans);
+  color: #a33d68;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.bvh-logout:hover {
+  background: #fff1f6;
+}
+
+.bvh-toggle {
+  display: none;
+  margin-left: auto;
+  padding: 10px;
+  border: 0;
+  background: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.bvh-toggle span {
+  display: block;
+  width: 22px;
+  height: 2px;
+  margin: 5px 0;
+  border-radius: 2px;
+  background: var(--purple);
+  transition:
+    transform 0.25s,
+    opacity 0.2s;
+}
+.bvh-toggle[aria-expanded="true"] span:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
+}
+.bvh-toggle[aria-expanded="true"] span:nth-child(2) {
+  opacity: 0;
+}
+.bvh-toggle[aria-expanded="true"] span:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
+}
+
+/* tighten before collapsing */
+@media (max-width: 1360px) {
+  .bvh-in {
+    gap: 16px;
+    padding: 10px 20px;
+  }
+  .bvh-panel {
+    gap: 12px;
+  }
+  .bvh-links a {
+    padding: 9px 10px;
+    font-size: 12.5px;
+  }
+  .bvh-btn {
+    padding: 10px 17px;
+  }
+}
+
+/* collapse to hamburger */
+@media (max-width: 1180px) {
+  .bvh-toggle {
+    display: block;
+  }
+  .bvh-panel {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 10px 20px 20px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 20px 34px rgba(152, 107, 194, 0.16);
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+  }
+  .bvh-panel.open {
+    display: flex;
+  }
+  .bvh-links {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    gap: 2px;
+  }
+  .bvh-links a {
+    padding: 14px 16px;
+    font-size: 14px;
+  }
+  .bvh-actions {
+    flex-direction: column;
+    align-items: stretch;
+    margin-top: 14px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .bvh-btn {
+    padding: 14px 20px;
+    font-size: 14px;
+  }
+  .bvh-logout-form {
+    display: flex;
+  }
+  .bvh-logout {
+    width: 100%;
+    justify-content: center;
+    padding: 13px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 700px) {
+  .cu-topbar-in {
+    padding: 6px 16px;
+    justify-content: center;
+  }
+  .cu-topbar-in > span:first-child {
+    display: none;
+  }
+  .cu-topbar-contact {
+    justify-content: center;
+    gap: 14px;
+    font-size: 11px;
+  }
+  .bvh-in {
+    padding: 8px 16px;
+  }
+  .bvh-brand strong {
+    font-size: 21px;
+  }
+  .bvh-brand img {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (max-width: 380px) {
+  .cu-topbar-contact a:last-child {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bvh *,
+  .bvh-brand img {
+    transition: none !important;
+  }
+}

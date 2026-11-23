@@ -1,0 +1,341 @@
+/*
+ * Booking confirmation page (booking-confirmation.php).
+ * Loaded after booking.css and booking-responsive.css, scoped to .bkc so the booking
+ * and payment pages that share those files are unaffected. Uses the same tokens
+ * (--bk-purple, --bk-pink, --bk-gold, Calm Serif) as the rest of the customer site.
+ */
+
+.bk.bk-done.bkc {
+  max-width: 1000px;
+}
+
+/* ---------- Header ---------- */
+.bkc-head {
+  margin-bottom: 26px;
+}
+.bkc-check.is-bad,
+.bkc-check.is-mute {
+  background: linear-gradient(135deg, #b9a6c3, #d8bfd0);
+  box-shadow: 0 8px 20px rgba(137, 120, 141, 0.28);
+}
+.bkc-check .bkc-ico {
+  width: 28px;
+  height: 28px;
+  stroke-width: 2.2;
+}
+.bkc-lead {
+  margin: 14px auto 0;
+  color: var(--bk-mute);
+  font-size: 14px;
+  text-wrap: balance;
+}
+
+/* ---------- Status pills (text + icon, never colour alone) ---------- */
+.bkc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.bkc-pill.is-sm {
+  padding: 4px 12px;
+  font-size: 11.5px;
+}
+.bkc-pill .bkc-ico {
+  flex: none;
+}
+.bkc-pill.is-ok { background: #e3f5ea; color: #1e7a46; }
+.bkc-pill.is-wait { background: #fff3dc; color: #9a6b12; }
+.bkc-pill.is-bad { background: #ffe0ec; color: #a3285f; }
+.bkc-pill.is-open { background: #ece0f7; color: #5b3a85; }
+.bkc-pill.is-mute { background: #eeeaf1; color: #6a5e75; }
+
+/* ---------- Two separate status cards ---------- */
+.bkc-status {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 22px;
+}
+.bkc-stat {
+  --bkc-tone: var(--bk-lav);
+  position: relative;
+  overflow: hidden;
+  padding: 24px 24px 22px;
+  background: #fff;
+  border: 1px solid var(--bk-line);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(152, 107, 194, 0.08);
+}
+.bkc-stat::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--bkc-tone);
+}
+.bkc-stat.is-ok { --bkc-tone: #6fc08e; }
+.bkc-stat.is-wait { --bkc-tone: var(--bk-gold); }
+.bkc-stat.is-bad { --bkc-tone: var(--bk-pink); }
+.bkc-stat.is-open { --bkc-tone: var(--bk-purple); }
+.bkc-stat.is-mute { --bkc-tone: #cfc6d6; }
+.bkc-stat .bk-label-sm {
+  margin: 0 0 10px;
+}
+.bkc-stat-main {
+  margin: 0 0 10px;
+}
+.bkc-stat-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--bk-mute);
+}
+
+/* ---------- Layout ---------- */
+.bkc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.bkc-col {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+.bkc-card {
+  min-width: 0;
+}
+.bkc-card .bk-label-sm {
+  margin: 0;
+}
+.bkc-card .bk-h2 {
+  margin: 4px 0 18px;
+}
+
+/* detail rows: readable at any width */
+.bkc .bk-dl div {
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: 11px 0;
+}
+.bkc .bk-dl dt {
+  flex: 1 1 140px;
+}
+.bkc .bk-dl dt small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--bk-mute);
+  opacity: 0.85;
+}
+.bkc .bk-dl dd {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.bkc-fine {
+  margin: 4px 0 0;
+  text-align: left;
+}
+
+/* ---------- Payment summary ---------- */
+.bkc-total {
+  margin: 0 0 8px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--bk-pearl);
+  border: 1px solid var(--bk-blush);
+  align-items: center;
+}
+.bkc-total span {
+  color: var(--bk-purple);
+}
+.bkc-total b {
+  font-size: 34px;
+  line-height: 1;
+}
+.bkc-sum {
+  margin: 0;
+}
+.bkc .bkc-sum .is-key {
+  margin: 2px -12px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border-bottom: 0;
+  background: var(--bk-pearl);
+}
+.bkc .bkc-sum .is-key dt {
+  color: var(--bk-ink);
+  font-weight: 700;
+}
+.bkc .bkc-sum .is-key dd {
+  color: var(--bk-purple);
+  font-size: 15px;
+}
+.bkc-sum > div:last-child {
+  border-bottom: 0;
+}
+.bkc-na {
+  color: var(--bk-mute);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.bkc-note {
+  margin: 12px 0 0;
+}
+.bkc-pay {
+  margin-top: 20px;
+}
+.bkc-pay-btn {
+  width: 100%;
+  min-height: 52px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+.bkc-pay .bk-fine {
+  margin-top: 10px;
+}
+
+/* ---------- QR pass ---------- */
+.bkc-qr {
+  text-align: center;
+}
+.bkc-qr .bk-label-sm,
+.bkc-qr .bk-h2 {
+  text-align: center;
+}
+.bkc-qr-frame {
+  width: min(100%, 250px);
+  margin: 0 auto 14px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--bk-line);
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(152, 107, 194, 0.12);
+}
+.bkc-qr-frame svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.bkc-qr-ref {
+  margin: 0 0 4px;
+  font:
+    700 14px ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: 0.08em;
+  color: var(--bk-purple);
+}
+.bkc-qr-facts {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+  border-radius: 12px;
+  background: var(--bk-pearl);
+  border: 1px solid var(--bk-line);
+  font-size: 12.5px;
+  color: var(--bk-mute);
+}
+.bkc-qr-facts b {
+  color: var(--bk-ink);
+}
+.bkc-qr-warn {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff3dc;
+  color: #9a6b12;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.bkc-qr-btn {
+  width: 100%;
+  margin-top: 16px;
+}
+.bkc-qr-off {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 30px 20px;
+  border: 1.5px dashed var(--bk-lav);
+  border-radius: 16px;
+  background: var(--bk-pearl);
+  color: var(--bk-purple);
+}
+.bkc-qr-off p {
+  margin: 0;
+  max-width: 280px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--bk-mute);
+}
+.bkc-qr-sec {
+  margin: 16px 0 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--bk-mute);
+}
+
+/* ---------- Responsive ---------- */
+@media (min-width: 1021px) {
+  .bkc-qr {
+    position: sticky;
+    top: 24px;
+  }
+}
+@media (max-width: 1020px) {
+  .bkc-layout {
+    grid-template-columns: 1fr;
+  }
+  .bkc-qr {
+    max-width: 520px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+@media (max-width: 640px) {
+  .bkc-status {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .bkc-stat {
+    padding: 18px 18px 20px;
+  }
+  .bkc-pill {
+    white-space: normal;
+  }
+  .bkc-total {
+    padding: 12px 14px;
+  }
+  .bkc-total b {
+    font-size: 28px;
+  }
+  .bkc .bk-dl dt {
+    flex-basis: 100%;
+  }
+  .bkc .bk-dl dd {
+    text-align: left;
+  }
+  .bkc .bk-dl div {
+    gap: 2px 12px;
+  }
+  .bkc .bkc-sum .is-key {
+    margin: 2px -8px;
+    padding: 11px 8px;
+  }
+  .bk-done-actions .bk-btn {
+    flex: 1 1 100%;
+  }
+}

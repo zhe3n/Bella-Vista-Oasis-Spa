@@ -120,29 +120,17 @@ require __DIR__ . '/includes/header.php';
                 <?php endif; ?>
             </div>
             <?php if ($pvReady): ?>
-            <div class="pay-tabs" id="pvTabs" role="tablist" aria-label="Verification status">
-                <button type="button" role="tab" class="pay-tab is-active" data-pv-status="pending_verification">Pending <b id="pvCntPending">0</b></button>
+            <div class="pay-tabs pv-tabs" id="pvTabs" role="tablist" aria-label="Payment filter">
+                <button type="button" role="tab" class="pay-tab" data-pv-status="all">All Submissions <b id="pvCntAll">0</b></button>
+                <button type="button" role="tab" class="pay-tab is-active" data-pv-status="pending_verification">Pending Verification <b id="pvCntPending">0</b></button>
                 <button type="button" role="tab" class="pay-tab" data-pv-status="approved">Approved <b id="pvCntApproved">0</b></button>
                 <button type="button" role="tab" class="pay-tab" data-pv-status="rejected">Rejected <b id="pvCntRejected">0</b></button>
+                <button type="button" role="tab" class="pay-tab" data-pv-status="paid_full">Paid in Full <b id="pvCntPaid">0</b></button>
+                <button type="button" role="tab" class="pay-tab" data-pv-status="pay_at_spa">Pay at Spa <b id="pvCntSpa">0</b></button>
             </div>
             <div class="table-wrap pay-table-wrap pv-wrap">
                 <table class="pay-table pv-table">
-                    <thead>
-                        <tr>
-                            <th>Customer</th>
-                            <th>Appt ID</th>
-                            <th>Service</th>
-                            <th class="num">Total</th>
-                            <th>Option</th>
-                            <th class="num">Expected</th>
-                            <th class="num">Submitted</th>
-                            <th>Method</th>
-                            <th>Reference No.</th>
-                            <th>Screenshot</th>
-                            <th id="pvDateHead">Submitted</th>
-                            <th class="num">Action</th>
-                        </tr>
-                    </thead>
+                    <thead><tr id="pvHeadRow"></tr></thead>
                     <tbody id="pvRows"></tbody>
                 </table>
                 <p class="pay-empty" id="pvEmpty" hidden>No payments are waiting for verification.</p>
@@ -256,6 +244,31 @@ require __DIR__ . '/includes/header.php';
     </aside>
 </div>
 
+<div class="modal" id="pvCashModal" role="dialog" aria-modal="true" aria-labelledby="pvcTitle" hidden>
+    <div class="modal-card pv-cash-card">
+        <header class="modal-head">
+            <div>
+                <p class="label-small">Pay at Spa</p>
+                <h2 class="card-title" id="pvcTitle">Record cash received</h2>
+            </div>
+            <button type="button" class="icon-btn" data-close aria-label="Close"><?= icon('close') ?></button>
+        </header>
+        <div id="pvcFacts" class="pv-facts"></div>
+        <div class="pv-cash-fields">
+            <label class="label-small" for="pvcAmount">Amount received (PHP)</label>
+            <input type="text" id="pvcAmount" inputmode="decimal" autocomplete="off" class="pv-input">
+            <label class="label-small" for="pvcNotes">Note (optional)</label>
+            <input type="text" id="pvcNotes" maxlength="200" class="pv-input" placeholder="e.g. Received by front desk">
+            <p class="pay-hint">Recorded under your name with today&rsquo;s date. The appointment is marked fully paid only when the whole balance has been received.</p>
+        </div>
+        <div class="form-error" id="pvcError" role="alert" hidden></div>
+        <div class="modal-foot modal-foot-end">
+            <button type="button" class="btn btn-outline btn-sm" data-close>Cancel</button>
+            <button type="button" class="btn btn-grad btn-sm" id="pvcSave">Record Cash Payment</button>
+        </div>
+    </div>
+</div>
+
 <div class="modal" id="pvModal" role="dialog" aria-modal="true" aria-labelledby="pvmTitle" hidden>
     <div class="modal-card modal-xl pv-modal">
         <header class="modal-head">
@@ -271,9 +284,10 @@ require __DIR__ . '/includes/header.php';
                 <div class="pv-mismatch" id="pvmMismatch" role="alert" hidden></div>
                 <div id="pvmFacts"></div>
                 <div id="pvmDecision" class="pv-decision" hidden></div>
+                <div id="pvmSummary" class="pv-summary" hidden></div>
                 <div id="pvmHistory" class="pv-history" hidden></div>
             </div>
-            <figure class="pv-shot">
+            <figure class="pv-shot" id="pvmShotBox">
                 <a id="pvmShotLink" href="#" target="_blank" rel="noopener" title="Open full size"><img id="pvmShot" alt="Customer payment screenshot"></a>
                 <figcaption id="pvmShotCap">Customer-uploaded screenshot (click to enlarge)</figcaption>
                 <p class="pv-shot-missing" id="pvmShotMissing" hidden>The screenshot file is missing from storage.</p>

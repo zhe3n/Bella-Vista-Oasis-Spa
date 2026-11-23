@@ -9,8 +9,8 @@ $ready   = pv_ready($pdo);
 $items   = $ready ? pv_customer_overview($pdo, $cid) : [];
 $history = $ready ? pv_customer_history($pdo, $cid) : [];
 
-$label = ['open' => 'Payment Needed', 'pending' => 'Pending Verification', 'rejected' => 'Rejected', 'partial' => 'Approved · Balance Due', 'settled' => 'Approved · Paid in Full', 'closed' => 'Closed'];
-$cls   = ['open' => 'open', 'pending' => 'pending', 'rejected' => 'rejected', 'partial' => 'approved', 'settled' => 'approved', 'closed' => 'closed'];
+$label = ['open' => 'Payment Needed', 'spa' => 'Pay at Spa', 'pending' => 'Pending Verification', 'rejected' => 'Rejected', 'partial' => 'Approved · Balance Due', 'settled' => 'Approved · Paid in Full', 'closed' => 'Closed'];
+$cls   = ['open' => 'open', 'spa' => 'open', 'pending' => 'pending', 'rejected' => 'rejected', 'partial' => 'approved', 'settled' => 'approved', 'closed' => 'closed'];
 
 $pageTitle   = 'My Payments';
 $activeNav   = 'payments';
@@ -43,11 +43,15 @@ require __DIR__ . '/includes/header.php';
                 <?php if ($i['type'] !== ''): ?><div><dt>Payment option</dt><dd><?= e($i['type']) ?></dd></div><?php endif; ?>
                 <?php if ($i['submitted'] !== null): ?><div><dt>Amount submitted</dt><dd><?= pv_money($i['submitted']) ?> via <?= e($i['method']) ?></dd></div><?php endif; ?>
                 <?php if ($i['reference'] !== ''): ?><div><dt>Reference no.</dt><dd><?= e($i['reference']) ?></dd></div><?php endif; ?>
+                <?php if ($i['extra_fee'] > 0): ?><div><dt>Includes extra guest charge</dt><dd><?= pv_money($i['extra_fee']) ?></dd></div><?php endif; ?>
                 <div><dt>Approved payments</dt><dd><?= pv_money($i['received']) ?></dd></div>
                 <?php if ($i['state'] !== 'closed'): ?><div><dt>Remaining balance</dt><dd class="gold"><?= pv_money($i['balance']) ?></dd></div><?php endif; ?>
             </dl>
-            <?php if ($i['state'] === 'rejected'): ?>
-                <div class="pv-reject" role="alert"><strong>Rejected by the spa.</strong><span>Reason: <?= e($i['rejection_reason']) ?></span></div>
+            <?php if ($i['last_rejected'] && $i['state'] !== 'pending'): ?>
+                <div class="pv-reject" role="alert"><strong>Your last payment proof was rejected.</strong><span>Reason: <?= e($i['rejection_reason']) ?></span></div>
+            <?php endif; ?>
+            <?php if ($i['state'] === 'spa'): ?>
+                <p class="bk-note">You chose to pay <strong><?= pv_money($i['total']) ?></strong> in cash at the spa. It is not paid yet; the front desk records it when you pay.</p>
             <?php elseif ($i['state'] === 'pending'): ?>
                 <p class="bk-note">Submitted <?= e($i['submitted_at']) ?>. We are checking your screenshot and reference number. Your payment is not confirmed until it is approved.</p>
             <?php elseif ($i['state'] === 'partial'): ?>
@@ -56,7 +60,7 @@ require __DIR__ . '/includes/header.php';
                 <p class="bk-note"><?= e($i['reason']) ?></p>
             <?php endif; ?>
             <div class="bk-done-actions pv-left">
-                <?php if ($i['can_pay']): ?><a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/payment.php?id=' . $i['id'])) ?>"><?= $i['state'] === 'rejected' ? 'Resubmit Payment Proof' : 'Pay Now' ?></a><?php endif; ?>
+                <?php if ($i['can_pay']): ?><a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/payment.php?id=' . $i['id'])) ?>"><?= $i['last_rejected'] ? 'Resubmit Payment Proof' : ($i['state'] === 'partial' ? 'Pay Remaining Balance' : ($i['state'] === 'spa' ? 'Pay Online Instead' : 'Choose Payment Option')) ?></a><?php endif; ?>
                 <?php if ($i['has_proof']): ?><a class="bk-btn bk-btn-line" target="_blank" rel="noopener" href="<?= e(cu_url('/payment-proof.php?id=' . $i['payment_id'])) ?>">View My Screenshot</a><?php endif; ?>
             </div>
         </article>

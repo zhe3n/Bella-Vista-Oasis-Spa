@@ -13,7 +13,8 @@ define('LOCK_MINUTES', 15);
 define('RESET_TOKEN_MINUTES', 60);
 define('REMEMBER_DAYS', 30);
 define('SHOW_RESET_LINK', false);
-// Optional: keep payment-proof screenshots outside the web root (folder must be writable):
+// Optional override. By default payment-proof screenshots are stored outside the web root
+// (one level above htdocs) and fall back to Admin/storage/payment-proofs if that is not writable:
 // define('PAYMENT_PROOF_DIR', 'C:/xampp/bvo-payment-proofs');            
 
 date_default_timezone_set('Asia/Manila');

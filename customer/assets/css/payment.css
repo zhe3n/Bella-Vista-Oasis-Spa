@@ -260,3 +260,17 @@
     width: 100%;
   }
 }
+
+.pv-options-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.pv-info {
+  background: #f6f0fc;
+  border-color: #d7c4ea;
+  color: #4d2f73;
+}
+@media (max-width: 900px) {
+  .pv-options-3 {
+    grid-template-columns: 1fr;
+  }
+}

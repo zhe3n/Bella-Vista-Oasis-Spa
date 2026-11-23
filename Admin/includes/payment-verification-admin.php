@@ -12,10 +12,16 @@ require_once __DIR__ . '/payment-verification.php';
 
 function pvx_counts(PDO $pdo): array
 {
-    $out = ['pending_verification' => 0, 'approved' => 0, 'rejected' => 0];
+    $out = ['all' => 0, 'pending_verification' => 0, 'approved' => 0, 'rejected' => 0, 'paid_full' => 0, 'pay_at_spa' => 0];
     foreach ($pdo->query('SELECT verification_status AS s, COUNT(*) AS c FROM payments WHERE verification_status IS NOT NULL GROUP BY verification_status')->fetchAll() as $r) {
         $out[(string)$r['s']] = (int)$r['c'];
+        $out['all'] += (int)$r['c'];
     }
+    $out['paid_full']  = (int)$pdo->query("SELECT COUNT(*) FROM appointments WHERE payment_status = 'paid'")->fetchColumn();
+    $out['pay_at_spa'] = (int)$pdo->query(
+        "SELECT COUNT(*) FROM appointments WHERE appointment_status IN ('pending', 'confirmed') AND payment_status NOT IN ('paid', 'refunded')
+            AND (payment_choice = 'pay_at_spa' OR payment_status = 'deposit')"
+    )->fetchColumn();
     return $out;
 }
 
@@ -24,11 +30,14 @@ function pvx_row_out(array $r): array
     $submitted = round((float)$r['amount'], 2);
     $expected  = $r['expected_amount'] !== null ? round((float)$r['expected_amount'], 2) : null;
     $total     = $r['total_amount'] !== null ? round((float)$r['total_amount'], 2) : round((float)$r['appt_total'], 2);
+    $type      = (string)$r['payment_type'];
     $blocked   = '';
     if (in_array((string)$r['appt_status'], ['cancelled', 'no_show'], true) || (string)$r['appt_ps'] === 'refunded') {
         $blocked = 'The appointment is ' . str_replace('_', ' ', (string)$r['appt_status']) . '. Reject this payment, or refund it manually.';
-    } elseif ((float)$r['valid_paid'] > 0.004 && (string)$r['verification_status'] === 'pending_verification') {
+    } elseif ($type !== 'balance' && (float)$r['valid_paid'] > 0.004 && (string)$r['verification_status'] === 'pending_verification') {
         $blocked = 'Another payment is already recorded for this appointment. Review the ledger before deciding.';
+    } elseif ($type === 'balance' && (float)$r['valid_paid'] <= 0.004 && (string)$r['verification_status'] === 'pending_verification') {
+        $blocked = 'No earlier payment is on file for this balance payment. Reject it.';
     } elseif ($expected !== null && abs($submitted - $expected) > 0.004) {
         $blocked = 'The submitted amount does not match the expected amount. Reject this payment.';
     }
@@ -40,16 +49,19 @@ function pvx_row_out(array $r): array
         'service'        => (string)($r['service_name'] ?? '—'),
         'appt_date'      => $r['appointment_date'] ? date('M j, Y', strtotime((string)$r['appointment_date'])) . ' · ' . date('g:i A', strtotime((string)$r['start_time'])) : '—',
         'total'          => $total,
-        'type'           => (string)$r['payment_type'],
-        'type_label'     => PV_TYPES[(string)$r['payment_type']] ?? '—',
+        'type'           => $type,
+        'type_label'     => PV_TYPES[$type] ?? '—',
+        'appt_status'    => (string)$r['appt_status'],
         'expected'       => $expected,
         'submitted'      => $submitted,
         'mismatch'       => $expected !== null && abs($submitted - $expected) > 0.004,
         'remaining'      => $r['remaining_balance'] !== null ? round((float)$r['remaining_balance'], 2) : round(max(0.0, $total - $submitted), 2),
         'method'         => (string)$r['payment_method'],
         'reference'      => (string)$r['external_reference'],
-        'has_proof'      => (string)$r['screenshot_path'] !== '' && pv_proof_file((string)$r['screenshot_path']) !== null,
-        'proof_url'      => ADMIN_URL . '/payment-proof.php?id=' . (int)$r['id'],
+        'has_proof'      => bill_can_authorize() && (string)$r['screenshot_path'] !== '' && pv_proof_file((string)$r['screenshot_path']) !== null,
+        'balance_before' => $r['balance_before'] !== null ? round((float)$r['balance_before'], 2) : null,
+        'balance_after'  => $r['balance_after'] !== null ? round((float)$r['balance_after'], 2) : null,
+        'proof_url'      => bill_can_authorize() ? ADMIN_URL . '/payment-proof.php?id=' . (int)$r['id'] : null,
         'submitted_at'   => $r['submitted_at'] ? date('M j, Y g:i A', strtotime((string)$r['submitted_at'])) : '—',
         'status'         => (string)$r['verification_status'],
         'status_label'   => PV_STATUS[(string)$r['verification_status']] ?? '',
@@ -64,14 +76,14 @@ function pvx_row_out(array $r): array
 
 function pvx_list(PDO $pdo, string $status = 'pending_verification', int $limit = 100): array
 {
-    if (!isset(PV_STATUS[$status])) {
+    if ($status !== 'all' && !isset(PV_STATUS[$status])) {
         $status = 'pending_verification';
     }
-    $order = $status === 'pending_verification' ? 'p.submitted_at ASC, p.id ASC' : 'p.verified_at DESC, p.id DESC';
+    $order = $status === 'pending_verification' ? 'p.submitted_at ASC, p.id ASC' : ($status === 'all' ? 'p.submitted_at DESC, p.id DESC' : 'p.verified_at DESC, p.id DESC');
     $st = $pdo->prepare(
         "SELECT p.id, p.appointment_id, p.amount, p.payment_method, p.external_reference, p.payment_type, p.total_amount, p.expected_amount,
                 p.remaining_balance, p.screenshot_path, p.verification_status, p.rejection_reason, p.verified_at, p.submitted_at, p.resubmit_count,
-                p.invoice_number, c.full_name AS customer_name, s.service_name, adm.full_name AS verifier,
+                p.invoice_number, p.balance_before, p.balance_after, c.full_name AS customer_name, s.service_name, adm.full_name AS verifier,
                 a.appointment_date, a.start_time, a.total_amount AS appt_total, a.appointment_status AS appt_status, a.payment_status AS appt_ps,
                 (SELECT COALESCE(SUM(v.amount), 0) FROM payments v WHERE v.appointment_id = p.appointment_id AND v.id <> p.id AND v.payment_status IN ('paid', 'deposit')) AS valid_paid
            FROM payments p
@@ -79,11 +91,11 @@ function pvx_list(PDO $pdo, string $status = 'pending_verification', int $limit 
            LEFT JOIN customers c ON c.id = p.customer_id
            LEFT JOIN services s ON s.id = a.service_id
            LEFT JOIN administrators adm ON adm.id = p.verified_by
-          WHERE p.verification_status = ?
+          WHERE " . ($status === 'all' ? 'p.verification_status IS NOT NULL AND ? = ?' : 'p.verification_status = ?') . "
           ORDER BY $order
           LIMIT " . max(1, min(200, $limit))
     );
-    $st->execute([$status]);
+    $st->execute($status === 'all' ? ['all', 'all'] : [$status]);
     return array_map('pvx_row_out', $st->fetchAll());
 }
 
@@ -92,7 +104,7 @@ function pvx_one(PDO $pdo, int $id): ?array
     $st = $pdo->prepare(
         "SELECT p.id, p.appointment_id, p.amount, p.payment_method, p.external_reference, p.payment_type, p.total_amount, p.expected_amount,
                 p.remaining_balance, p.screenshot_path, p.verification_status, p.rejection_reason, p.verified_at, p.submitted_at, p.resubmit_count,
-                p.invoice_number, c.full_name AS customer_name, s.service_name, adm.full_name AS verifier,
+                p.invoice_number, p.balance_before, p.balance_after, c.full_name AS customer_name, s.service_name, adm.full_name AS verifier,
                 a.appointment_date, a.start_time, a.total_amount AS appt_total, a.appointment_status AS appt_status, a.payment_status AS appt_ps,
                 (SELECT COALESCE(SUM(v.amount), 0) FROM payments v WHERE v.appointment_id = p.appointment_id AND v.id <> p.id AND v.payment_status IN ('paid', 'deposit')) AS valid_paid
            FROM payments p
@@ -107,22 +119,117 @@ function pvx_one(PDO $pdo, int $id): ?array
     return $r ? pvx_row_out($r) : null;
 }
 
-function pvx_history(PDO $pdo, int $paymentId): array
+function pvx_summary(PDO $pdo, int $apptId): ?array
 {
+    $f = bill_figures($pdo, $apptId, false);
+    if (!$f) {
+        return null;
+    }
+    $c = $pdo->prepare('SELECT payment_choice FROM appointments WHERE id = ?');
+    $c->execute([$apptId]);
+    return [
+        'appointment_id' => $apptId,
+        'code'           => pv_code($apptId),
+        'appt_status'    => (string)$f['appointment_status'],
+        'payment_status' => (string)$f['payment_status'],
+        'choice'         => (string)$c->fetchColumn(),
+        'total'          => (float)$f['net'],
+        'paid'           => (float)$f['received'],
+        'balance'        => (float)$f['balance'],
+    ];
+}
+
+/** Everything that ever happened to an appointment's money: online submissions (incl. rejected), cash, choices. Oldest first. */
+function pvx_timeline(PDO $pdo, int $apptId): array
+{
+    $legacy = ['paid' => 'Paid', 'deposit' => 'Deposit', 'refunded' => 'Refunded', 'voided' => 'Voided', 'settled' => 'Settled', 'pending' => 'Pending'];
     $st = $pdo->prepare(
-        'SELECT a.action, a.amount, a.reason, a.created_at, adm.full_name AS admin
-           FROM payment_audit a LEFT JOIN administrators adm ON adm.id = a.admin_id
-          WHERE a.payment_id = ? ORDER BY a.id ASC'
+        'SELECT p.*, v.full_name AS verifier, pr.full_name AS processor
+           FROM payments p
+           LEFT JOIN administrators v ON v.id = p.verified_by
+           LEFT JOIN administrators pr ON pr.id = p.processed_by
+          WHERE p.appointment_id = ? ORDER BY p.id ASC'
     );
-    $st->execute([$paymentId]);
-    $labels = ['submit' => 'Submitted', 'resubmit' => 'Resubmitted', 'approve' => 'Approved', 'reject' => 'Rejected'];
-    return array_map(static fn(array $r): array => [
-        'action' => $labels[(string)$r['action']] ?? ucfirst((string)$r['action']),
-        'amount' => round((float)$r['amount'], 2),
-        'reason' => (string)$r['reason'],
-        'by'     => (string)($r['admin'] ?? 'Customer'),
-        'at'     => date('M j, Y g:i A', strtotime((string)$r['created_at'])),
-    ], $st->fetchAll());
+    $st->execute([$apptId]);
+    $items = [];
+    foreach ($st->fetchAll() as $p) {
+        $online = $p['verification_status'] !== null;
+        $when   = $p['submitted_at'] ?: ($p['payment_date'] ?: $p['created_at']);
+        $kind   = $online ? (PV_TYPES[(string)$p['payment_type']] ?? 'Online payment')
+            : ((string)$p['payment_method'] === 'Cash' ? 'Cash received at spa' : ((string)$p['payment_status'] === 'deposit' ? 'Deposit recorded' : 'Payment recorded'));
+        $items[] = [
+            'ts'          => (string)$when,
+            'at'          => date('M j, Y g:i A', strtotime((string)$when)),
+            'kind'        => $kind,
+            'amount'      => round((float)$p['amount'], 2),
+            'method'      => (string)($p['payment_method'] ?: '—'),
+            'reference'   => (string)($p['external_reference'] ?? ''),
+            'status'      => $online ? PV_STATUS[(string)$p['verification_status']] : ($legacy[(string)$p['payment_status']] ?? ucfirst((string)$p['payment_status'])),
+            'status_key'  => $online ? (string)$p['verification_status'] : (string)$p['payment_status'],
+            'reason'      => (string)($p['rejection_reason'] ?? ''),
+            'by'          => $online ? (string)($p['verifier'] ?? '') : (string)($p['processor'] ?? ''),
+            'decided_at'  => $p['verified_at'] ? date('M j, Y g:i A', strtotime((string)$p['verified_at'])) : '',
+            'balance_before' => $p['balance_before'] !== null ? round((float)$p['balance_before'], 2) : null,
+            'balance_after'  => $p['balance_after'] !== null ? round((float)$p['balance_after'], 2) : null,
+            'payment_id'  => (int)$p['id'],
+            'proof_url'   => ($online && bill_can_authorize() && (string)$p['screenshot_path'] !== '' && pv_proof_file((string)$p['screenshot_path']) !== null) ? ADMIN_URL . '/payment-proof.php?id=' . (int)$p['id'] : null,
+            'resubmission' => $online && $p['resubmission_of'] !== null,
+        ];
+    }
+    $ev = $pdo->prepare("SELECT created_at, reason FROM payment_audit WHERE appointment_id = ? AND action = 'cash_pick' ORDER BY id ASC");
+    $ev->execute([$apptId]);
+    foreach ($ev->fetchAll() as $e) {
+        $items[] = ['ts' => (string)$e['created_at'], 'at' => date('M j, Y g:i A', strtotime((string)$e['created_at'])), 'kind' => 'Chose Pay at Spa (cash)', 'amount' => 0.0, 'method' => 'Cash', 'reference' => '', 'status' => 'Pay at Spa', 'status_key' => 'pay_at_spa', 'reason' => '', 'by' => '', 'decided_at' => '', 'balance_before' => null, 'balance_after' => null, 'payment_id' => 0, 'proof_url' => null, 'resubmission' => false];
+    }
+    usort($items, static fn(array $a, array $b): int => strcmp($a['ts'], $b['ts']));
+    return $items;
+}
+
+/** Appointment-level lists for the "Paid in Full" and "Pay at Spa" tabs. */
+function pvx_appts(PDO $pdo, string $kind, int $limit = 100): array
+{
+    $limit = max(1, min(200, $limit));
+    if ($kind === 'paid_full') {
+        $where = "a.payment_status = 'paid'";
+        $order = '(SELECT MAX(COALESCE(p.payment_date, p.created_at)) FROM payments p WHERE p.appointment_id = a.id) DESC, a.id DESC';
+    } else {
+        $where = "a.appointment_status IN ('pending', 'confirmed') AND a.payment_status NOT IN ('paid', 'refunded') AND (a.payment_choice = 'pay_at_spa' OR a.payment_status = 'deposit')";
+        $order = 'a.appointment_date ASC, a.start_time ASC';
+    }
+    $rows = $pdo->query(
+        "SELECT a.id, a.appointment_date, a.start_time, a.appointment_status, a.payment_status, a.payment_choice, c.full_name AS customer_name, s.service_name,
+                (SELECT COUNT(*) FROM payments pv WHERE pv.appointment_id = a.id AND pv.verification_status = 'pending_verification') AS pending_n,
+                (SELECT MAX(COALESCE(p.payment_date, p.created_at)) FROM payments p WHERE p.appointment_id = a.id AND p.payment_status IN ('paid', 'deposit')) AS last_paid
+           FROM appointments a
+           JOIN customers c ON c.id = a.customer_id
+           JOIN services s ON s.id = a.service_id
+          WHERE $where ORDER BY $order LIMIT $limit"
+    )->fetchAll();
+    $out = [];
+    foreach ($rows as $r) {
+        $f = bill_figures($pdo, (int)$r['id'], false);
+        if (!$f) {
+            continue;
+        }
+        $ps = (string)$r['payment_status'];
+        $out[] = [
+            'id'          => (int)$r['id'],
+            'code'        => pv_code((int)$r['id']),
+            'customer'    => (string)$r['customer_name'],
+            'service'     => (string)$r['service_name'],
+            'appt_date'   => date('M j, Y', strtotime((string)$r['appointment_date'])) . ' · ' . date('g:i A', strtotime((string)$r['start_time'])),
+            'appt_status' => (string)$r['appointment_status'],
+            'option'      => $ps === 'paid' ? 'Paid in Full' : ($ps === 'deposit' ? 'Downpayment · balance due at spa' : 'Pay at Spa (Cash)'),
+            'total'       => (float)$f['net'],
+            'paid'        => (float)$f['received'],
+            'balance'     => (float)$f['balance'],
+            'pending_n'   => (int)$r['pending_n'],
+            'last_paid'   => $r['last_paid'] ? date('M j, Y g:i A', strtotime((string)$r['last_paid'])) : '—',
+            'can_cash'    => bill_can_authorize() && in_array((string)$r['appointment_status'], ['confirmed', 'completed'], true) && $f['balance'] > 0.004,
+            'cash_note'   => (string)$r['appointment_status'] === 'pending' ? 'Confirm the booking in Appointments before recording cash.' : '',
+        ];
+    }
+    return $out;
 }
 
 function pvx_approve(PDO $pdo, int $adminId, int $paymentId): array
@@ -163,12 +270,17 @@ function pvx_approve(PDO $pdo, int $adminId, int $paymentId): array
             $pdo->rollBack();
             return $fail('The appointment is ' . str_replace('_', ' ', (string)$f['appointment_status']) . '. Reject this payment instead.');
         }
-        if ($f['valid_rows'] > 0.004) {
+        $type = (string)$p['payment_type'];
+        if ($type === 'balance') {
+            if ($f['valid_rows'] <= 0.004) {
+                $pdo->rollBack();
+                return $fail('No earlier payment is on file for this balance payment. Reject it so the customer can pay correctly.');
+            }
+        } elseif ($f['valid_rows'] > 0.004) {
             $pdo->rollBack();
             return $fail('Another payment is already recorded for this appointment, so this one cannot be approved automatically. Review the ledger first.');
         }
 
-        $type   = (string)$p['payment_type'];
         $amount = round((float)$p['amount'], 2);
         $total  = round((float)$p['total_amount'], 2);
         $exp    = round((float)$p['expected_amount'], 2);
@@ -184,11 +296,12 @@ function pvx_approve(PDO $pdo, int $adminId, int $paymentId): array
             $pdo->rollBack();
             return $fail('The appointment total changed after this proof was submitted. Reject it so the customer can resubmit the correct amount.');
         }
-        if ($amount > $f['net'] + 0.004) {
+        if ($amount > $f['balance'] + 0.004) {
             $pdo->rollBack();
-            return $fail('The submitted amount is higher than the appointment total. Reject this payment.');
+            return $fail('The submitted amount is higher than the outstanding balance of ' . pv_money((float)$f['balance']) . '. Reject this payment.');
         }
 
+        $balanceBefore = (float)$f['balance'];
         $now    = date('Y-m-d H:i:s');
         $status = $type === 'downpayment' ? 'deposit' : 'paid';
         $ttype  = $type === 'downpayment' ? 'deposit' : 'payment';
@@ -210,17 +323,25 @@ function pvx_approve(PDO $pdo, int $adminId, int $paymentId): array
         if ($type === 'downpayment') {
             $pdo->prepare('UPDATE appointments SET downpayment_amount = ? WHERE id = ?')->execute([$amount, $apptId]);
         }
-        $after = bill_figures($pdo, $apptId, false);
-        $remaining = $after ? (float)$after['balance'] : max(0.0, round($total - $amount, 2));
-        $pdo->prepare('UPDATE payments SET remaining_balance = ? WHERE id = ?')->execute([$remaining, $paymentId]);
+        $after     = bill_figures($pdo, $apptId, false);
+        $remaining = $after ? (float)$after['balance'] : max(0.0, round($balanceBefore - $amount, 2));
+        if ($remaining <= 0.004) {
+            /* same as the front-desk settle: once fully paid, deposit rows become 'paid' (type stays 'deposit') */
+            $pdo->prepare("UPDATE payments SET payment_status = 'paid' WHERE appointment_id = ? AND payment_status = 'deposit'")->execute([$apptId]);
+        }
+        $pdo->prepare('UPDATE payments SET remaining_balance = ?, balance_before = ?, balance_after = ? WHERE id = ?')->execute([$remaining, $balanceBefore, $remaining, $paymentId]);
+        /* Verified money received: the pending booking is now confirmed (same transition as Appointments > Confirm). */
+        $confirmed = $pdo->prepare("UPDATE appointments SET appointment_status = 'confirmed' WHERE id = ? AND appointment_status = 'pending'");
+        $confirmed->execute([$apptId]);
 
-        pv_audit($pdo, $paymentId, $apptId, 'approve', $amount, 'Online ' . strtolower(PV_TYPES[$type]) . ' approved' . ($remaining > 0.004 ? '; balance ' . pv_money($remaining) : '; fully paid'), $adminId);
+        pv_audit($pdo, $paymentId, $apptId, 'approve', $amount, 'Online ' . strtolower(PV_TYPES[$type]) . ' approved · balance ' . pv_money($balanceBefore) . ' to ' . pv_money($remaining) . ($remaining > 0.004 ? '' : ' (paid in full)') . ($confirmed->rowCount() > 0 ? ' · booking confirmed' : ''), $adminId);
 
         $pdo->commit();
         return [
             'ok'                 => true,
-            'message'            => PV_TYPES[$type] . ' of ' . pv_money($amount) . ' approved' . ($remaining > 0.004 ? '. Remaining balance: ' . pv_money($remaining) . '.' : '. The appointment is fully paid.'),
+            'message'            => PV_TYPES[$type] . ' of ' . pv_money($amount) . ' approved' . ($remaining > 0.004 ? '. Remaining balance: ' . pv_money($remaining) . '.' : '. Paid in full.') . ($confirmed->rowCount() > 0 ? ' The booking is now confirmed.' : ''),
             'appointment_status' => $remaining > 0.004 ? 'deposit' : 'paid',
+            'booking_confirmed'  => $confirmed->rowCount() > 0,
             'remaining'          => $remaining,
         ];
     } catch (Throwable $e) {
@@ -264,7 +385,7 @@ function pvx_reject(PDO $pdo, int $adminId, int $paymentId, string $reason): arr
         }
         $now = date('Y-m-d H:i:s');
         $upd = $pdo->prepare(
-            "UPDATE payments SET verification_status = 'rejected', payment_status = 'rejected', rejection_reason = ?, verified_by = ?, verified_at = ?, processed_by = ?
+            "UPDATE payments SET verification_status = 'rejected', payment_status = 'rejected', reference_key = NULL, rejection_reason = ?, verified_by = ?, verified_at = ?, processed_by = ?
               WHERE id = ? AND verification_status = 'pending_verification'"
         );
         $upd->execute([$reason, $adminId, $now, $adminId, $paymentId]);

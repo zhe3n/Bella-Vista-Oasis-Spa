@@ -278,3 +278,127 @@
     order: -1;
   }
 }
+
+/* filter tabs: six of them, wrap on small screens */
+.pv-tabs {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.pv-tabs .pay-tab b {
+  margin-left: 4px;
+  font-size: 11px;
+  opacity: 0.8;
+}
+.pv-resub.is-alert {
+  background: #ffe0ec;
+  color: #a3285f;
+}
+.pv-note-row td.pv-note {
+  padding: 0 12px 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+  border-bottom: 1px solid var(--border);
+  white-space: normal;
+}
+
+/* appointment payment summary + timeline inside the review modal */
+.pv-summary {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--pearl);
+  border: 1px solid var(--border);
+}
+.pv-summary h3,
+.pv-history h3 {
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pv-sum-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.pv-sum-cell {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--border);
+}
+.pv-sum-cell span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.pv-sum-cell strong {
+  font-size: 14px;
+  color: var(--purple);
+}
+.pv-sum-cell.is-due strong {
+  color: #a3285f;
+}
+.pv-sum-meta {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.pv-tl-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.pv-history li a {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--purple);
+}
+.pv-history li.pv-tl-rejected {
+  border-color: #f4a8c6;
+  background: #fff8fb;
+}
+.pv-tl-reason {
+  color: #8a1f4f !important;
+}
+.pv-history ol {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* record cash */
+.pv-cash-card {
+  max-width: 480px;
+}
+.pv-cash-fields {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 6px;
+}
+.pv-input {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--pearl);
+  font: 600 14px var(--sans);
+  color: inherit;
+}
+.pv-input:focus {
+  outline: 0;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px rgba(152, 107, 194, 0.18);
+  background: #fff;
+}
+@media (max-width: 560px) {
+  .pv-sum-grid {
+    grid-template-columns: 1fr;
+  }
+}

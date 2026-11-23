@@ -11,18 +11,12 @@ declare(strict_types=1);
  */
 
 const PV_METHODS     = ['GCash', 'Maya', 'Bank Transfer'];
-const PV_TYPES       = ['downpayment' => 'Downpayment', 'full_payment' => 'Full Payment'];
+const PV_TYPES       = ['downpayment' => 'Downpayment', 'full_payment' => 'Full Payment', 'balance' => 'Remaining Balance'];
 const PV_STATUS      = ['pending_verification' => 'Pending Verification', 'approved' => 'Approved', 'rejected' => 'Rejected'];
 const PV_QR_SLUGS    = ['GCash' => 'gcash', 'Maya' => 'maya', 'Bank Transfer' => 'bank'];
 const PV_MAX_BYTES   = 5 * 1024 * 1024;
 const PV_MAX_PIXELS  = 16000000;
 const PV_MIMES       = ['image/jpeg' => 'jpg', 'image/png' => 'png'];
-/*
- * Screenshots live in Admin/storage/payment-proofs (deny-all .htaccess, random file names, served only through PHP).
- * For stronger isolation, define('PAYMENT_PROOF_DIR', 'C:/xampp/bvo-payment-proofs') in config/database.php
- * to keep them OUTSIDE the web root (the folder must be writable by Apache).
- */
-define('PV_DIR', defined('PAYMENT_PROOF_DIR') ? rtrim((string)PAYMENT_PROOF_DIR, '/\\') : __DIR__ . '/../storage/payment-proofs');
 const PV_QR_DIR      = __DIR__ . '/../assets/uploads/payment-qr';
 
 function pv_ready(PDO $pdo): bool
@@ -75,7 +69,7 @@ function pv_deposit_percent(PDO $pdo): ?float
  * The only place amounts are decided. total comes from the appointment row, the
  * percentage from system settings. Nothing from the browser is used.
  */
-function pv_amounts(float $total, string $type, ?float $pct): ?array
+function pv_amounts(float $total, string $type, ?float $pct, ?float $balance = null): ?array
 {
     $total = round($total, 2);
     if ($total <= 0) {
@@ -83,6 +77,10 @@ function pv_amounts(float $total, string $type, ?float $pct): ?array
     }
     if ($type === 'full_payment') {
         return ['total' => $total, 'required' => $total, 'remaining' => 0.0, 'percent' => 100.0];
+    }
+    if ($type === 'balance') {
+        $b = $balance === null ? 0.0 : round($balance, 2);
+        return ($b > 0 && $b <= $total) ? ['total' => $total, 'required' => $b, 'remaining' => 0.0, 'percent' => null] : null;
     }
     if ($type === 'downpayment' && $pct !== null) {
         $req = round($total * $pct / 100, 2);
@@ -168,7 +166,7 @@ function pv_appointment(PDO $pdo, int $apptId, int $customerId, bool $lock = fal
 {
     $st = $pdo->prepare(
         'SELECT a.id, a.customer_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status,
-                a.total_amount, a.downpayment_amount, s.service_name, c.full_name AS customer_name
+                a.total_amount, a.downpayment_amount, a.extra_person_fee, a.payment_choice, s.service_name, c.full_name AS customer_name
            FROM appointments a
            JOIN services s ON s.id = a.service_id
            JOIN customers c ON c.id = a.customer_id
@@ -193,13 +191,15 @@ function pv_received(PDO $pdo, int $apptId): float
 }
 
 /**
- * state: open | pending | rejected | partial | settled | closed
- *  open     can choose an option and submit proof
- *  pending  proof submitted, waiting for the admin
- *  rejected last proof was rejected, can resubmit
- *  partial  an approved downpayment (or staff-recorded deposit) is on file; balance is settled at the spa
+ * state: open | spa | pending | rejected | partial | settled | closed
+ *  open     can choose an option
+ *  spa      customer chose to pay cash at the spa (still free to pay online instead)
+ *  pending  proof submitted, waiting for the admin (nothing else can be submitted)
+ *  rejected last proof was rejected, a NEW proof can be submitted (the old one is kept as history)
+ *  partial  money is on file (approved downpayment / staff-recorded deposit); balance can be paid online or at the spa
  *  settled  fully paid
- *  closed   cancelled / finished / refunded, no online payment possible
+ *  closed   cancelled / started / refunded, no online payment possible
+ * 'last_rejected' is true whenever the most recent submission was rejected.
  */
 function pv_state(PDO $pdo, array $a): array
 {
@@ -207,7 +207,15 @@ function pv_state(PDO $pdo, array $a): array
     $received = pv_received($pdo, (int)$a['id']);
     $rows     = pv_online_rows($pdo, (int)$a['id']);
     $last     = $rows ? end($rows) : null;
-    $base     = ['received' => $received, 'balance' => max(0.0, round($total - $received, 2)), 'row' => $last, 'reason' => ''];
+    $base     = [
+        'received'      => $received,
+        'balance'       => max(0.0, round($total - $received, 2)),
+        'row'           => $last,
+        'rows'          => $rows,
+        'reason'        => '',
+        'choice'        => (string)($a['payment_choice'] ?? ''),
+        'last_rejected' => $last !== null && $last['verification_status'] === 'rejected',
+    ];
 
     $apptSt = (string)$a['appointment_status'];
     $ps     = (string)$a['payment_status'];
@@ -216,19 +224,24 @@ function pv_state(PDO $pdo, array $a): array
     if ($ps === 'refunded' || in_array($apptSt, ['cancelled', 'no_show'], true)) {
         return ['state' => 'closed', 'reason' => 'This reservation is ' . str_replace('_', ' ', $apptSt) . ', so it can no longer accept a payment.', 'balance' => 0.0] + $base;
     }
-    if ($last && $last['verification_status'] === 'pending_verification') {
-        return ['state' => 'pending'] + $base;
+    foreach ($rows as $r) {
+        if ($r['verification_status'] === 'pending_verification') {
+            return ['state' => 'pending', 'row' => $r] + $base;
+        }
     }
     if ($ps === 'paid') {
         return ['state' => 'settled', 'balance' => 0.0] + $base;
     }
-    if ($ps === 'deposit' || $received > 0) {
-        return ['state' => 'partial'] + $base;
-    }
     if ($apptSt === 'completed' || ($starts !== false && $starts <= time())) {
         return ['state' => 'closed', 'reason' => 'This reservation has already started, so online payment is closed. Please settle at the front desk.'] + $base;
     }
-    if ($last && $last['verification_status'] === 'rejected') {
+    if ($ps === 'deposit' || $received > 0) {
+        return ['state' => 'partial'] + $base;
+    }
+    if ($base['choice'] === 'pay_at_spa') {
+        return ['state' => 'spa'] + $base;
+    }
+    if ($base['last_rejected']) {
         return ['state' => 'rejected'] + $base;
     }
     return ['state' => 'open'] + $base;
@@ -236,19 +249,51 @@ function pv_state(PDO $pdo, array $a): array
 
 /* ---------------- screenshot storage ---------------- */
 
+/*
+ * Screenshots are NOT public. Preferred location: a private folder OUTSIDE the web root
+ * (one level above htdocs, e.g. C:/xampp/bvo-private/payment-proofs). If that is not writable
+ * the folder inside the project is used instead (Admin/storage/payment-proofs, deny-all .htaccess).
+ * Set PAYMENT_PROOF_DIR in Admin/config/database.php to choose another location.
+ * Either way files are random names, never linked directly, and only served through
+ * pv_serve_proof() after an owner/admin check.
+ */
+function pv_proof_dirs(): array
+{
+    if (defined('PAYMENT_PROOF_DIR') && (string)PAYMENT_PROOF_DIR !== '') {
+        return [rtrim((string)PAYMENT_PROOF_DIR, '/\\')];
+    }
+    return [dirname(__DIR__, 4) . '/bvo-private/payment-proofs', __DIR__ . '/../storage/payment-proofs'];
+}
+
 function pv_guard_dir(string $dir): void
 {
-    if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
         throw new RuntimeException('Cannot create payment proof folder.');
     }
     $ht = $dir . '/.htaccess';
     if (!is_file($ht)) {
-        file_put_contents($ht, "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\nOptions -Indexes -ExecCGI\n");
+        @file_put_contents($ht, "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\nOptions -Indexes -ExecCGI\n");
     }
     $ix = $dir . '/index.html';
     if (!is_file($ix)) {
-        file_put_contents($ix, '');
+        @file_put_contents($ix, '');
     }
+}
+
+/** First writable proof folder (created on demand). */
+function pv_store_dir(): string
+{
+    foreach (pv_proof_dirs() as $dir) {
+        try {
+            pv_guard_dir($dir);
+            if (is_writable($dir)) {
+                return $dir;
+            }
+        } catch (Throwable $e) {
+            continue;
+        }
+    }
+    throw new RuntimeException('No writable payment proof folder.');
 }
 
 /** Validates a $_FILES entry without trusting the client's name or MIME. Returns [mime, error]. */
@@ -299,10 +344,10 @@ function pv_check_upload(?array $file): array
 /** Saves a validated image under a random name. Re-encoding drops EXIF and any appended payload. */
 function pv_store_file(string $tmp, string $mime): string
 {
-    $sub = date('Y') . '/' . date('m');
-    $dir = PV_DIR . '/' . $sub;
-    pv_guard_dir(PV_DIR);
-    if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+    $base = pv_store_dir();
+    $sub  = date('Y') . '/' . date('m');
+    $dir  = $base . '/' . $sub;
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
         throw new RuntimeException('Cannot create payment proof folder.');
     }
     $ext  = PV_MIMES[$mime];
@@ -330,18 +375,20 @@ function pv_store_file(string $tmp, string $mime): string
     return $sub . '/' . $name;
 }
 
+/** Resolves a stored relative path to a real file inside a proof folder (no traversal, no symlink escape). */
 function pv_proof_file(?string $rel): ?string
 {
     if ($rel === null || !preg_match('#^\d{4}/\d{2}/[a-f0-9]{32}\.(jpg|png)$#', $rel)) {
         return null;
     }
-    $path = PV_DIR . '/' . $rel;
-    $real = realpath($path);
-    $base = realpath(PV_DIR);
-    if ($real === false || $base === false || !str_starts_with($real, $base . DIRECTORY_SEPARATOR) || !is_file($real)) {
-        return null;
+    foreach (pv_proof_dirs() as $dir) {
+        $base = realpath($dir);
+        $real = realpath($dir . '/' . $rel);
+        if ($base !== false && $real !== false && str_starts_with($real, $base . DIRECTORY_SEPARATOR) && is_file($real)) {
+            return $real;
+        }
     }
-    return $real;
+    return null;
 }
 
 function pv_serve_proof(?string $rel): never
@@ -364,7 +411,7 @@ function pv_serve_proof(?string $rel): never
 
 /* ---------------- audit ---------------- */
 
-function pv_audit(PDO $pdo, int $paymentId, ?int $apptId, string $action, float $amount, string $reason, ?int $adminId): void
+function pv_audit(PDO $pdo, ?int $paymentId, ?int $apptId, string $action, float $amount, string $reason, ?int $adminId): void
 {
     $pdo->prepare('INSERT INTO payment_audit (payment_id, appointment_id, action, amount, reason, admin_id) VALUES (?, ?, ?, ?, ?, ?)')
         ->execute([$paymentId, $apptId, $action, $amount, mb_substr($reason, 0, 255), $adminId]);
@@ -372,8 +419,11 @@ function pv_audit(PDO $pdo, int $paymentId, ?int $apptId, string $action, float 
 
 /* ---------------- customer submission ---------------- */
 
+const PV_MAX_REJECTED = 8;
+
 /**
- * Creates (or, after a rejection, updates) the single online payment row of an appointment.
+ * Every online submission is its own payments row, so nothing is ever overwritten:
+ * a rejected proof stays as history and a resubmission is a NEW row (resubmission_of -> old row).
  * Returns ['ok' => bool, 'error' => string, 'id' => int, 'resubmitted' => bool, ...].
  */
 function pv_submit(PDO $pdo, int $customerId, int $apptId, array $in, ?array $file): array
@@ -387,7 +437,7 @@ function pv_submit(PDO $pdo, int $customerId, int $apptId, array $in, ?array $fi
     $type   = (string)($in['payment_type'] ?? '');
     $method = (string)($in['payment_method'] ?? '');
     if (!isset(PV_TYPES[$type])) {
-        return $fail('Choose Downpayment or Full Payment.');
+        return $fail('Choose Downpayment, Full Payment or Pay at Spa.');
     }
     if (!in_array($method, PV_METHODS, true)) {
         return $fail('Choose GCash, Maya or Bank Transfer.');
@@ -407,7 +457,6 @@ function pv_submit(PDO $pdo, int $customerId, int $apptId, array $in, ?array $fi
     $key = pv_ref_key($ref);
 
     $newPath = null;
-    $oldPath = null;
     try {
         $pdo->beginTransaction();
 
@@ -421,13 +470,29 @@ function pv_submit(PDO $pdo, int $customerId, int $apptId, array $in, ?array $fi
             $pdo->rollBack();
             return $fail('You already submitted a payment proof for this reservation. It is waiting for verification.');
         }
-        if (!in_array($s['state'], ['open', 'rejected'], true)) {
+        if (!in_array($s['state'], ['open', 'spa', 'rejected', 'partial'], true)) {
             $pdo->rollBack();
             return $fail(match ($s['state']) {
                 'settled' => 'This reservation is already fully paid.',
-                'partial' => 'A payment is already on file for this reservation. The remaining balance is settled at the spa.',
                 default   => ($s['reason'] !== '' ? $s['reason'] : 'This reservation cannot accept a payment.'),
             });
+        }
+        /* first payment: downpayment or full. Once money is on file only the remaining balance can be paid. */
+        $allowed = $s['state'] === 'partial' ? ['balance'] : ['downpayment', 'full_payment'];
+        if (!in_array($type, $allowed, true)) {
+            $pdo->rollBack();
+            return $fail($s['state'] === 'partial' ? 'A payment is already on file. Only the remaining balance can be paid now.' : 'Choose Downpayment or Full Payment.');
+        }
+
+        $rejectedCount = 0;
+        foreach ($s['rows'] as $r) {
+            if ($r['verification_status'] === 'rejected') {
+                $rejectedCount++;
+            }
+        }
+        if ($rejectedCount >= PV_MAX_REJECTED) {
+            $pdo->rollBack();
+            return $fail('Too many rejected submissions for this reservation. Please contact the concierge.');
         }
 
         $pct = pv_deposit_percent($pdo);
@@ -435,57 +500,47 @@ function pv_submit(PDO $pdo, int $customerId, int $apptId, array $in, ?array $fi
             $pdo->rollBack();
             return $fail('Downpayments are not available right now. Please choose Full Payment or contact the concierge.');
         }
-        $amt = pv_amounts((float)$a['total_amount'], $type, $pct);
+        $amt = pv_amounts((float)$a['total_amount'], $type, $pct, $s['balance']);
         if ($amt === null) {
             $pdo->rollBack();
             return $fail('That payment option is not available for this reservation.');
         }
         if (abs($submitted - $amt['required']) > 0.004) {
             $pdo->rollBack();
-            return $fail('The amount must be exactly ' . pv_money($amt['required']) . ' for a ' . PV_TYPES[$type] . '. If you sent a different amount, please contact the concierge.');
+            return $fail('The amount must be exactly ' . pv_money($amt['required']) . ' for ' . (PV_TYPES[$type] === 'Remaining Balance' ? 'the remaining balance' : 'a ' . PV_TYPES[$type]) . '. If you sent a different amount, please contact the concierge.');
         }
 
-        $existing = ($s['state'] === 'rejected') ? $s['row'] : null;
-        $selfId   = $existing ? (int)$existing['id'] : 0;
-
+        /* A rejected submission releases its reference (the old row keeps the text as history). */
         $dup = $pdo->prepare(
-            "SELECT id FROM payments WHERE id <> ? AND (reference_key = ?
+            "SELECT id FROM payments WHERE COALESCE(verification_status, '') <> 'rejected' AND (reference_key = ?
                 OR UPPER(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(external_reference, ''), ' ', ''), '-', ''), '_', ''), '/', '')) = ?) LIMIT 1"
         );
-        $dup->execute([$selfId, $key, str_replace('.', '', $key)]);
+        $dup->execute([$key, $key]);
         if ($dup->fetchColumn()) {
             $pdo->rollBack();
             return $fail('This transaction reference number has already been submitted. Check the number, or contact the concierge if you believe this is a mistake.');
         }
 
+        $prevRejected = $s['last_rejected'] ? (int)$s['row']['id'] : null;
         $newPath = pv_store_file((string)$file['tmp_name'], (string)$mime);
         $now     = date('Y-m-d H:i:s');
-        $ttype   = 'online_proof';
 
-        if ($existing) {
-            $oldPath = (string)$existing['screenshot_path'];
-            $pdo->prepare(
-                "UPDATE payments SET amount = ?, payment_method = ?, payment_status = 'pending_verification', transaction_type = ?, payment_type = ?,
-                        total_amount = ?, expected_amount = ?, remaining_balance = NULL, external_reference = ?, reference_key = ?, screenshot_path = ?,
-                        verification_status = 'pending_verification', rejection_reason = NULL, verified_by = NULL, verified_at = NULL, payment_date = NULL,
-                        processed_by = NULL, submitted_at = ?, resubmit_count = resubmit_count + 1
-                  WHERE id = ? AND verification_status = 'rejected'"
-            )->execute([$submitted, $method, $ttype, $type, $amt['total'], $amt['required'], $ref, $key, $newPath, $now, $selfId]);
-            $paymentId = $selfId;
-            pv_audit($pdo, $paymentId, $apptId, 'resubmit', $submitted, 'Customer resubmitted payment proof', null);
-        } else {
-            $pdo->prepare(
-                "INSERT INTO payments (appointment_id, customer_id, amount, payment_method, payment_status, payment_date, transaction_reference, external_reference,
-                        reference_key, transaction_type, payment_type, total_amount, expected_amount, screenshot_path, verification_status, submitted_at)
-                 VALUES (?, ?, ?, ?, 'pending_verification', NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_verification', ?)"
-            )->execute([$apptId, $customerId, $submitted, $method, pv_new_ref(), $ref, $key, $ttype, $type, $amt['total'], $amt['required'], $newPath, $now]);
-            $paymentId = (int)$pdo->lastInsertId();
-            pv_audit($pdo, $paymentId, $apptId, 'submit', $submitted, 'Customer submitted payment proof', null);
+        $pdo->prepare(
+            "INSERT INTO payments (appointment_id, customer_id, amount, payment_method, payment_status, payment_date, transaction_reference, external_reference,
+                    reference_key, transaction_type, payment_type, total_amount, expected_amount, screenshot_path, verification_status, submitted_at, resubmit_count, resubmission_of)
+             VALUES (?, ?, ?, ?, 'pending_verification', NULL, ?, ?, ?, 'online_proof', ?, ?, ?, ?, 'pending_verification', ?, ?, ?)"
+        )->execute([$apptId, $customerId, $submitted, $method, pv_new_ref(), $ref, $key, $type, $amt['total'], $amt['required'], $newPath, $now, $rejectedCount, $prevRejected]);
+        $paymentId = (int)$pdo->lastInsertId();
+
+        pv_audit($pdo, $paymentId, $apptId, $prevRejected ? 'resubmit' : 'submit', $submitted,
+            ($prevRejected ? 'Customer resubmitted proof (replaces rejected payment #' . $prevRejected . ')' : 'Customer submitted payment proof') . ' · ' . PV_TYPES[$type] . ' via ' . $method . ' · ref ' . $ref, null);
+        if ($type !== 'balance') {
+            $pdo->prepare('UPDATE appointments SET payment_choice = ?, payment_choice_at = ? WHERE id = ?')->execute([$type, $now, $apptId]);
         }
 
         $pdo->prepare('INSERT INTO notifications (admin_id, title, message, created_at) VALUES (NULL, ?, ?, ?)')->execute([
             'Payment proof awaiting verification',
-            $a['customer_name'] . ' submitted a ' . strtolower(PV_TYPES[$type]) . ' of ' . pv_money($submitted) . ' via ' . $method . ' for ' . pv_code($apptId) . ' (ref ' . $ref . ').',
+            $a['customer_name'] . ' submitted ' . strtolower(PV_TYPES[$type]) . ' of ' . pv_money($submitted) . ' via ' . $method . ' for ' . pv_code($apptId) . ' (ref ' . $ref . ').',
             $now,
         ]);
 
@@ -504,18 +559,65 @@ function pv_submit(PDO $pdo, int $customerId, int $apptId, array $in, ?array $fi
         return $fail('We could not save your payment proof right now. Please try again.');
     }
 
-    if ($oldPath !== null && $oldPath !== '' && ($f = pv_proof_file($oldPath)) !== null) {
-        @unlink($f);
-    }
     return [
         'ok'          => true,
         'id'          => $paymentId,
-        'resubmitted' => $existing !== null,
+        'resubmitted' => $prevRejected !== null,
         'reference'   => $ref,
         'amount'      => $submitted,
         'method'      => $method,
         'type'        => $type,
     ];
+}
+
+/**
+ * "Pay at Spa (Cash)": no screenshot, no reference, nothing is marked paid.
+ * The choice is stored on the appointment (and logged); cash is recorded later by staff.
+ */
+function pv_choose_cash(PDO $pdo, int $customerId, int $apptId): array
+{
+    $fail = static fn(string $m): array => ['ok' => false, 'error' => $m];
+    if (!pv_ready($pdo)) {
+        return $fail('Online payments are not available yet. Please contact the concierge.');
+    }
+    try {
+        $pdo->beginTransaction();
+        $a = pv_appointment($pdo, $apptId, $customerId, true);
+        if (!$a) {
+            $pdo->rollBack();
+            return $fail('That reservation could not be found on your account.');
+        }
+        $s = pv_state($pdo, $a);
+        if ($s['state'] === 'spa') {
+            $pdo->rollBack();
+            return ['ok' => true, 'already' => true];
+        }
+        if (!in_array($s['state'], ['open', 'rejected'], true)) {
+            $pdo->rollBack();
+            return $fail(match ($s['state']) {
+                'pending' => 'You already submitted a payment proof for this reservation. Wait for it to be verified first.',
+                'partial' => 'A payment is already on file. Your remaining balance is settled at the spa.',
+                'settled' => 'This reservation is already fully paid.',
+                default   => ($s['reason'] !== '' ? $s['reason'] : 'This reservation cannot accept a payment option.'),
+            });
+        }
+        $now = date('Y-m-d H:i:s');
+        $pdo->prepare("UPDATE appointments SET payment_choice = 'pay_at_spa', payment_choice_at = ? WHERE id = ?")->execute([$now, $apptId]);
+        pv_audit($pdo, null, $apptId, 'cash_pick', 0.0, 'Customer chose Pay at Spa (cash). Nothing paid yet; total due ' . pv_money((float)$a['total_amount']), null);
+        $pdo->prepare('INSERT INTO notifications (admin_id, title, message, created_at) VALUES (NULL, ?, ?, ?)')->execute([
+            'Pay at Spa selected',
+            $a['customer_name'] . ' will pay ' . pv_money((float)$a['total_amount']) . ' in cash at the spa for ' . pv_code($apptId) . '.',
+            $now,
+        ]);
+        $pdo->commit();
+        return ['ok' => true];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('[BVO pay at spa] ' . get_class($e) . ': ' . $e->getMessage());
+        return $fail('We could not save your choice right now. Please try again.');
+    }
 }
 
 /* ---------------- customer views ---------------- */
@@ -524,7 +626,7 @@ function pv_customer_overview(PDO $pdo, int $customerId): array
 {
     $st = $pdo->prepare(
         "SELECT a.id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status, a.total_amount, a.downpayment_amount,
-                s.service_name, c.full_name AS customer_name, a.customer_id
+                a.extra_person_fee, a.payment_choice, s.service_name, c.full_name AS customer_name, a.customer_id
            FROM appointments a
            JOIN services s ON s.id = a.service_id
            JOIN customers c ON c.id = a.customer_id
@@ -536,8 +638,8 @@ function pv_customer_overview(PDO $pdo, int $customerId): array
     $st->execute([$customerId]);
     $out = [];
     foreach ($st->fetchAll() as $a) {
-        $s   = pv_state($pdo, $a);
-        $row = $s['row'];
+        $s    = pv_state($pdo, $a);
+        $row  = $s['row'];
         $out[] = [
             'id'         => (int)$a['id'],
             'code'       => pv_code((int)$a['id']),
@@ -546,18 +648,21 @@ function pv_customer_overview(PDO $pdo, int $customerId): array
             'time'       => date('g:i A', strtotime((string)$a['start_time'])),
             'appt_status' => (string)$a['appointment_status'],
             'total'      => round((float)$a['total_amount'], 2),
+            'extra_fee'  => round((float)$a['extra_person_fee'], 2),
             'received'   => $s['received'],
             'balance'    => $s['balance'],
             'state'      => $s['state'],
             'reason'     => (string)($s['reason'] ?? ''),
-            'can_pay'    => in_array($s['state'], ['open', 'rejected'], true),
+            'choice'     => $s['choice'],
+            'can_pay'    => in_array($s['state'], ['open', 'spa', 'rejected', 'partial'], true) && $s['balance'] > 0.004,
             'type'       => $row ? (PV_TYPES[(string)$row['payment_type']] ?? '') : '',
             'method'     => $row ? (string)$row['payment_method'] : '',
             'submitted'  => $row ? round((float)$row['amount'], 2) : null,
             'reference'  => $row ? (string)$row['external_reference'] : '',
             'submitted_at' => $row && $row['submitted_at'] ? date('M j, Y g:i A', strtotime((string)$row['submitted_at'])) : '',
             'verification' => $row ? (string)$row['verification_status'] : '',
-            'rejection_reason' => $row ? (string)$row['rejection_reason'] : '',
+            'last_rejected' => $s['last_rejected'],
+            'rejection_reason' => $s['last_rejected'] ? (string)$row['rejection_reason'] : '',
             'payment_id' => $row ? (int)$row['id'] : 0,
             'has_proof'  => $row && (string)$row['screenshot_path'] !== '',
         ];
@@ -608,8 +713,11 @@ function pv_customer_counts(PDO $pdo, int $customerId): array
     if (!pv_ready($pdo)) {
         return $out;
     }
+    /* only the LATEST submission of each reservation counts: an older rejected proof that was resubmitted is history */
     $st = $pdo->prepare(
-        "SELECT p.appointment_id, p.verification_status FROM payments p
+        "SELECT p.appointment_id, p.verification_status
+           FROM payments p
+           JOIN (SELECT appointment_id, MAX(id) AS mid FROM payments WHERE verification_status IS NOT NULL GROUP BY appointment_id) m ON m.mid = p.id
            JOIN appointments a ON a.id = p.appointment_id
           WHERE p.customer_id = ? AND p.verification_status IN ('pending_verification', 'rejected')
             AND a.appointment_status IN ('pending', 'confirmed')

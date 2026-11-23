@@ -31,6 +31,15 @@ if ($id < 1) pay_fail('That reservation could not be found.', '/payments.php');
 if (cu_rate_count('paysub', (string)$cid, 60) >= 12) pay_fail('Too many attempts. Please try again later or contact the concierge.', $back);
 cu_rate_hit('paysub', (string)$cid);
 
+$type = (string)($_POST['payment_type'] ?? '');
+if ($type === 'pay_at_spa') {
+    $r = pv_choose_cash(db(), $cid, $id);
+    if (!$r['ok']) pay_fail((string)$r['error'], $back);
+    cu_clear_old();
+    cu_flash('success', 'Pay at Spa selected. Please bring your cash payment on the day of your visit.');
+    cu_redirect('/payment.php?id=' . $id . '&spa=1');
+}
+
 $file = $_FILES['screenshot'] ?? null;
 if (is_array($file) && (int)($file['error'] ?? 0) === UPLOAD_ERR_OK && !is_uploaded_file((string)$file['tmp_name'])) {
     pay_fail('The screenshot upload was not valid. Please try again.', $back);
@@ -41,4 +50,4 @@ if (!$res['ok']) pay_fail((string)$res['error'], $back);
 
 cu_clear_old();
 cu_flash('success', $res['resubmitted'] ? 'Corrected payment proof submitted. It is pending verification.' : 'Payment proof submitted. It is pending verification.');
-cu_redirect('/payment.php?id=' . $id . '&submitted=1');
+cu_redirect('/payment.php?id=' . $id . '&submitted=1');     

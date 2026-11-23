@@ -13,9 +13,9 @@ $tiers = [];
 
 /*
 |--------------------------------------------------------------------------
-| MOST BOOKED TREATMENTS
+| SERVICES & RATES
 |--------------------------------------------------------------------------
-| Automatically ranks treatments using appointment records.
+| Reads every treatment from the database; ranked by bookings.
 | Cancelled and no-show appointments are excluded.
 */
 try {
@@ -44,7 +44,7 @@ try {
             s.base_capacity,
             s.max_capacity
         ORDER BY bookings DESC, s.id ASC
-        LIMIT 3
+        LIMIT 6
     ");
 
     $services = $serviceStmt->fetchAll(PDO::FETCH_ASSOC);
@@ -118,11 +118,30 @@ $hoursRows = cu_hours_rows();
 $hoursToday = cu_hours_today();
 $gap = (int)cu_setting('cleaning_gap_minutes', '30');
 
-$serviceImages = [
-    'SR' => 'treatment-single-room.jpg',
-    'CS' => 'treatment-couples-suite.jpg',
-    'FL' => 'treatment-family-lounge.jpg',
-];
+$extraFee = (float)cu_setting('extra_person_fee', '0');
+$address = array_filter([cu_setting('address_line1'), cu_setting('address_line2'), cu_setting('address_line3')]);
+$mail = cu_setting('contact_email');
+
+/** Resolve an image that really exists: customer assets first, then the shared admin images, else the hero photo. */
+function lp_img(string ...$files): string
+{
+    foreach ($files as $f) {
+        if (is_file(__DIR__ . '/assets/images/' . $f)) return cu_url('/assets/images/' . $f);
+        if (is_file(__DIR__ . '/../admin/assets/images/' . $f)) return BASE_URL . '/admin/assets/images/' . $f;
+    }
+    return cu_url('/assets/images/hero-spa.jpg');
+}
+
+/** Fallback photo for a service when no room image was uploaded in Admin. */
+function lp_service_fallback(string $code, string $name): string
+{
+    $n = strtolower($name . ' ' . $code);
+    if (preg_match('/couple|\bcs\b|\bcr\b/', $n)) return lp_img('treatment-couples-suite.jpg', 'private-couples-suites.jpg');
+    if (preg_match('/family|barkada|group|\bfl\b|\bfr\b/', $n)) return lp_img('treatment-family-lounge.jpg', 'spa-background.jpg');
+    if (preg_match('/aroma|oil|stone|scrub/', $n)) return lp_img('organic-ritual-oils.jpg', 'single-dual-chambers.jpg');
+    return lp_img('treatment-single-room.jpg', 'single-dual-chambers.jpg');
+}
+
 
 $roomImages = room_images_by_code($pdo);
 
@@ -157,20 +176,9 @@ try {
 function facility_image(string $type): string
 {
     $t = strtolower($type);
-
-    if (str_contains($t, 'couple')) {
-        return 'facility-couples-suites.jpg';
-    }
-
-    if (
-        str_contains($t, 'barkada') ||
-        str_contains($t, 'family') ||
-        str_contains($t, 'lounge')
-    ) {
-        return 'facility-family-lounge.jpg';
-    }
-
-    return 'facility-single-rooms.jpg';
+    if (str_contains($t, 'couple')) return lp_img('facility-couples-suites.jpg', 'private-couples-suites.jpg');
+    if (str_contains($t, 'barkada') || str_contains($t, 'family') || str_contains($t, 'lounge')) return lp_img('facility-family-lounge.jpg', 'spa-background.jpg');
+    return lp_img('facility-single-rooms.jpg', 'single-dual-chambers.jpg');
 }
 
 function lp_icon(string $name): string
@@ -195,609 +203,265 @@ function lp_icon(string $name): string
 
 $pageTitle = 'Discover Your Moment of Serenity';
 $activeNav = 'home';
-$pageStyles = ['landing-page.css'];
-$pageScripts = ['landing-page.js'];
+$landingNav = true;
+$pageStyles = ['landing-home.css'];
+$pageScripts = ['landing-home.js'];
 
 require __DIR__ . '/includes/header.php';
 ?>
 
-<main class="lp">
+<main class="lh">
 
     <?php if ($flash): ?>
-        <div class="lp-wrap">
-            <div class="cu-alert cu-alert-<?= e($flash['type']) ?>" role="status">
-                <?= e($flash['message']) ?>
-            </div>
+        <div class="lh-wrap lh-flash">
+            <div class="cu-alert cu-alert-<?= e($flash['type']) ?>" role="status"><?= e($flash['message']) ?></div>
         </div>
     <?php endif; ?>
 
-    <!-- HERO SECTION -->
-    <section class="lp-hero" id="home">
-        <div class="lp-wrap lp-hero-grid">
-
-            <div class="lp-hero-copy">
-
+    <!-- HERO -->
+    <section class="lh-hero" id="home" style="--hero-img: url('<?= e(cu_url('/assets/images/hero-spa.jpg')) ?>')">
+        <div class="lh-wrap lh-hero-in">
+            <div class="lh-hero-copy" data-reveal>
                 <?php if ($loggedIn && $firstName !== ''): ?>
-                    <p class="lp-welcome">
-                        Welcome back, <?= e($firstName) ?> &middot;
-                        <a href="<?= e(cu_url('/dashboard.php')) ?>">
-                            Open My Sanctuary
-                        </a>
-                    </p>
+                    <p class="lh-welcome">Welcome back, <?= e($firstName) ?> &middot;
+                        <a href="<?= e(cu_url('/dashboard.php')) ?>">Open My Sanctuary</a></p>
                 <?php endif; ?>
 
-                <p class="lp-eyebrow">
-                    Bella Vista Oasis Spa &amp; Sanctuary
-                </p>
+                <p class="lh-eyebrow">Bella Vista Oasis Spa &amp; Sanctuary</p>
+                <h1 class="serif">Discover Your Moment of <span class="grad-text">Serenity</span></h1>
+                <p class="lh-lead">A private wellness sanctuary where restorative massage, quiet suites and attentive care come together, so you can slow down and feel renewed.</p>
 
-                <h1 class="serif">
-                    Discover Your Moment of
-                    <span class="grad-text">Serenity</span>
-                </h1>
-
-                <p class="lp-lead">
-                    Experience a sanctuary of relaxation where personalized
-                    treatments, restorative rituals, and exceptional
-                    hospitality come together.
-                </p>
-
-                <div class="lp-actions">
-                    <a class="lp-btn lp-btn-purple"
-                       href="<?= e(cu_url('/services.php')) ?>">
-                        Explore Our Treatments
-                    </a>
-
-                    <a class="lp-btn lp-btn-pink"
-                       href="<?= e(cu_url('/book-appointment.php')) ?>">
-                        Book Your Experience
-                    </a>
+                <div class="lh-actions">
+                    <a class="lh-btn lh-btn-pink lh-btn-lg" href="<?= e(cu_url('/book-appointment.php')) ?>">Book Appointment</a>
+                    <a class="lh-btn lh-btn-glass lh-btn-lg" href="#services" data-scroll>Explore Services &amp; Rates</a>
                 </div>
 
-                <ul class="lp-trust">
-                    <li><span class="i purple"><?= lp_icon('leaf') ?></span>Premium Wellness Treatments</li>
-                    <li><span class="i pink"><?= lp_icon('hand') ?></span>Expert Therapists</li>
-                    <li><span class="i purple"><?= lp_icon('door') ?></span>Private Sanctuary Suites</li>
-                    <li><span class="i pink"><?= lp_icon('star') ?></span>Personalized Experiences</li>
+                <ul class="lh-trust">
+                    <li><?= lp_icon('leaf') ?>Premium treatments</li>
+                    <li><?= lp_icon('hand') ?>Expert therapists</li>
+                    <li><?= lp_icon('door') ?>Private suites</li>
+                    <?php if ($hoursToday !== ''): ?>
+                        <li><?= lp_icon('clock') ?><?= $hoursToday === 'Closed today' ? 'Closed today' : 'Open today &middot; ' . e($hoursToday) ?></li>
+                    <?php endif; ?>
                 </ul>
+            </div>
+        </div>
+        <a class="lh-scrollcue" href="#about" data-scroll aria-label="Scroll to About Us"><span></span></a>
+    </section>
 
+    <!-- ABOUT -->
+    <section class="lh-section lh-about" id="about">
+        <div class="lh-wrap lh-split">
+            <div class="lh-collage" data-reveal>
+                <img class="c1" src="<?= e(cu_url('/assets/images/wellness-collage-1.png')) ?>" alt="Guest relaxing during a facial massage" loading="lazy">
+                <img class="c2" src="<?= e(cu_url('/assets/images/wellness-collage-2.png')) ?>" alt="Candles, frangipani and herbal compress" loading="lazy">
+                <div class="c3"><span class="i purple"><?= lp_icon('lotus') ?></span><p>Slow down. Breathe in. Let the sanctuary do the rest.</p></div>
             </div>
 
-            <div class="lp-hero-media">
-                <img
-                    src="<?= e(cu_url('/assets/images/hero-spa.jpg')) ?>"
-                    alt="Therapist giving a relaxing facial massage beside an aroma diffuser"
-                    width="736"
-                    height="1000"
-                >
+            <div class="lh-about-copy" data-reveal>
+                <p class="lh-eyebrow pink">About Us</p>
+                <h2 class="serif">A Sanctuary Made for Rest and Renewal</h2>
+                <p class="lh-lead">Bella Vista Oasis Wellness Spa is a private retreat dedicated to relaxation, comfort and well-being. Every visit is paced around you: a private room, an unhurried session and a team that pays attention to how you feel.</p>
 
-                <div class="lp-float">
-                    <span class="i pink"><?= lp_icon('lotus') ?></span>
-
-                    <div>
-                        <strong>Your private retreat</strong>
-                        <p>
-                            Suites for one, two or a group
-                            <?php if ($hoursToday !== ''): ?>
-                                <span class="lp-float-hours"><?= $hoursToday === 'Closed today' ? 'Closed today' : 'Open today &middot; ' . e($hoursToday) ?></span>
-                            <?php endif; ?>
-                        </p>
-                    </div>
-                </div>
+                <ul class="lh-benefits">
+                    <li><span class="i purple"><?= lp_icon('lotus') ?></span><div><strong>Relaxation</strong><span>Restorative treatments that melt away tension.</span></div></li>
+                    <li><span class="i pink"><?= lp_icon('star') ?></span><div><strong>Comfort</strong><span>Calm, beautifully prepared rooms for every session.</span></div></li>
+                    <li><span class="i purple"><?= lp_icon('door') ?></span><div><strong>Privacy</strong><span>Your own treatment room, from single to group suites.</span></div></li>
+                    <li><span class="i pink"><?= lp_icon('shield') ?></span><div><strong>Wellness</strong><span><?= $gap > 0 ? e((string)$gap) . '-minute cleaning gap between sessions.' : 'Rooms prepared between every session.' ?></span></div></li>
+                </ul>
             </div>
-
         </div>
     </section>
 
-    <!-- HIGHLIGHTS -->
-    <section class="lp-strip" aria-label="Highlights">
-        <div class="lp-wrap lp-strip-grid">
-
-            <div>
-                <span class="i purple"><?= lp_icon('leaf') ?></span>
-                <h3>Personalized Wellness Treatments</h3>
-                <p>Sessions matched to how you want to feel.</p>
-            </div>
-
-            <div>
-                <span class="i pink"><?= lp_icon('door') ?></span>
-                <h3>Premium Sanctuary Suites</h3>
-                <p>Private rooms for singles, couples and groups.</p>
-            </div>
-
-            <div>
-                <span class="i purple"><?= lp_icon('hand') ?></span>
-                <h3>Professional Therapists</h3>
-                <p>Attentive, dedicated care in every session.</p>
-            </div>
-
-            <div>
-                <span class="i pink"><?= lp_icon('shield') ?></span>
-                <h3>Relaxing Private Environment</h3>
-                <p>Calm, quiet spaces away from the everyday.</p>
-            </div>
-
-        </div>
-    </section>
-
-    <!-- MOST BOOKED TREATMENTS -->
-    <section class="lp-section" id="treatments">
-        <div class="lp-wrap">
-
-            <header class="lp-head">
-                <p class="lp-eyebrow pink">Most Booked Treatments</p>
-
-                <h2 class="serif">
-                    Our Top 3 Most Booked Spa Treatments
-                </h2>
-
-                <p>
-                    Discover the treatments guests book most often
-                    at Bella Vista Oasis.
-                </p>
+    <!-- SERVICES & RATES -->
+    <section class="lh-section lh-services" id="services">
+        <div class="lh-wrap">
+            <header class="lh-head" data-reveal>
+                <p class="lh-eyebrow pink">Services &amp; Rates</p>
+                <h2 class="serif">Treatments Crafted for You</h2>
+                <p>Choose a private room and a treatment that fits how you want to feel. Rates are shown per session.</p>
             </header>
 
             <?php if ($hasServices): ?>
-
-                <div class="lp-cards">
-
+                <div class="lh-cards">
                     <?php foreach ($services as $i => $s):
-
                         $imgUrl = isset($roomImages[$s['room_code']])
                             ? (string)room_image_url($roomImages[$s['room_code']])
-                            : cu_url('/assets/images/' . ($serviceImages[$s['room_code']] ?? 'hero-spa.jpg'));
-
-                        $alt = $i % 2 === 1;
-
+                            : lp_service_fallback((string)$s['room_code'], (string)$s['service_name']);
+                        $multi = (int)$s['max_capacity'] > (int)$s['base_capacity'];
                     ?>
-
-                        <article class="lp-card">
-
-                            <div class="lp-card-img">
-
-                                <img
-                                    src="<?= e($imgUrl) ?>"
-                                    alt="<?= e($s['service_name']) ?>"
-                                    loading="lazy"
-                                >
-
-                                <span class="lp-rank">
-                                    #<?= $i + 1 ?> Most Booked
-                                </span>
-
+                        <article class="lh-card" data-reveal>
+                            <div class="lh-card-img">
+                                <img src="<?= e($imgUrl) ?>" alt="<?= e($s['service_name']) ?>" loading="lazy">
+                                <?php if ($i === 0 && (int)$s['bookings'] > 0): ?><span class="lh-rank">Most Booked</span><?php endif; ?>
+                                <span class="lh-price-tag"><?= cu_peso((float)$s['price']) ?></span>
                             </div>
-
-                            <div class="lp-card-body">
-
-                                <h3 class="serif">
-                                    <?= e($s['service_name']) ?>
-                                </h3>
-
-                                <p class="lp-card-desc">
-                                    <?= e(cu_clean_desc($s['description'] ?? '')) ?>
-                                </p>
-
-                                <div class="lp-details" hidden>
-                                    <p>
-                                        <?php if ((int)$s['base_capacity'] === (int)$s['max_capacity']): ?>
-
-                                            Suitable for
-                                            <?= (int)$s['base_capacity'] ?>
-                                            guest<?= (int)$s['base_capacity'] > 1 ? 's' : '' ?>.
-
-                                        <?php else: ?>
-
-                                            Suitable for
-                                            <?= (int)$s['base_capacity'] ?>
-                                            to
-                                            <?= (int)$s['max_capacity'] ?>
-                                            guests.
-
-                                        <?php endif; ?>
-                                    </p>
-
-                                    <p>
-                                        Total bookings:
-                                        <?= (int)$s['bookings'] ?>
-                                    </p>
+                            <div class="lh-card-body">
+                                <h3 class="serif"><?= e($s['service_name']) ?></h3>
+                                <p class="lh-card-desc"><?= e(cu_clean_desc($s['description'] ?? '')) ?></p>
+                                <div class="lh-meta">
+                                    <span><?= lp_icon('clock') ?><?= e(cu_duration_label((int)$s['duration'])) ?></span>
+                                    <span><?= lp_icon('door') ?><?= (int)$s['base_capacity'] === (int)$s['max_capacity']
+                                        ? (int)$s['base_capacity'] . ' guest' . ((int)$s['base_capacity'] > 1 ? 's' : '')
+                                        : (int)$s['base_capacity'] . '&ndash;' . (int)$s['max_capacity'] . ' guests' ?></span>
                                 </div>
-
-                                <div class="lp-meta">
-
-                                    <span class="lp-dur">
-                                        <?= lp_icon('clock') ?>
-                                        <?= e(cu_duration_label((int)$s['duration'])) ?>
-                                    </span>
-
-                                    <span class="lp-price">
-                                        &#8369;<?= number_format((float)$s['price']) ?>
-                                    </span>
-
-                                </div>
-
-                                <div class="lp-card-actions">
-
-                                    <button
-                                        type="button"
-                                        class="lp-btn lp-btn-line"
-                                        data-toggle-details
-                                        aria-expanded="false"
-                                    >
-                                        View Details
-                                    </button>
-
-                                    <a
-                                        class="lp-btn <?= $alt ? 'lp-btn-pink' : 'lp-btn-purple' ?>"
-                                        href="<?= e(cu_url('/book-appointment.php?service_id=' . (int)$s['id'])) ?>"
-                                    >
-                                        Book Now
-                                    </a>
-
-                                </div>
-
+                                <?php if ($multi && (int)$s['base_capacity'] >= 3 && $extraFee > 0): ?>
+                                    <p class="lh-note">Additional guest fee: <?= cu_peso($extraFee) ?> per guest beyond <?= (int)$s['base_capacity'] ?>.</p>
+                                <?php endif; ?>
+                                <a class="lh-btn lh-btn-purple lh-btn-block" href="<?= e(cu_url('/book-appointment.php?service_id=' . (int)$s['id'])) ?>">Book Now</a>
                             </div>
-
                         </article>
-
                     <?php endforeach; ?>
-
                 </div>
-
+                <p class="lh-more"><a href="<?= e(cu_url('/services.php')) ?>">View the full treatment menu <?= lp_icon('arrow') ?></a></p>
             <?php else: ?>
-
-                <p class="lp-empty">
-                    Our treatment menu is being updated.
-                    Please check back soon.
-                </p>
-
+                <p class="lh-empty">Our treatment menu is being updated. Please check back soon.</p>
             <?php endif; ?>
-
         </div>
     </section>
 
-    <!-- WELLNESS SECTION -->
-    <section class="lp-section lp-wellness" id="wellness">
-        <div class="lp-wrap lp-split">
-
-            <div class="lp-collage">
-
-                <img
-                    class="c1"
-                    src="<?= e(cu_url('/assets/images/wellness-collage-1.png')) ?>"
-                    alt="Guest relaxing during a facial massage"
-                    loading="lazy"
-                >
-
-                <img
-                    class="c2"
-                    src="<?= e(cu_url('/assets/images/wellness-collage-2.png')) ?>"
-                    alt="Candles, frangipani and herbal compress"
-                    loading="lazy"
-                >
-
-                <div class="c3">
-                    <span class="i purple"><?= lp_icon('lotus') ?></span>
-                    <p>Slow down. Breathe in. Let the sanctuary do the rest.</p>
-                </div>
-
+    <!-- WHY CHOOSE US -->
+    <section class="lh-section lh-why" id="why">
+        <div class="lh-wrap">
+            <header class="lh-head" data-reveal>
+                <p class="lh-eyebrow">Why Choose Us</p>
+                <h2 class="serif">The Bella Vista Difference</h2>
+            </header>
+            <div class="lh-why-grid">
+                <div data-reveal><span class="i purple"><?= lp_icon('lotus') ?></span><h3>Comfortable Spa Environment</h3><p>Calm, quiet spaces away from the everyday.</p></div>
+                <div data-reveal><span class="i pink"><?= lp_icon('door') ?></span><h3>Private Treatment Rooms</h3><p>Rooms for singles, couples and groups.</p></div>
+                <div data-reveal><span class="i purple"><?= lp_icon('hand') ?></span><h3>Professional Service</h3><p>Attentive, dedicated care in every session.</p></div>
+                <div data-reveal><span class="i pink"><?= lp_icon('clock') ?></span><h3>Convenient Online Booking</h3><p>Reserve your room and time in a few steps.</p></div>
             </div>
-
-            <div class="lp-wellness-copy">
-
-                <p class="lp-eyebrow">Wellness at Bella Vista</p>
-
-                <h2 class="serif">
-                    Rediscover Balance Through Personalized Wellness
-                </h2>
-
-                <p class="lp-lead">
-                    Experience a more thoughtful approach to relaxation
-                    through restorative treatments, carefully selected
-                    wellness rituals, and personalized sanctuary experiences.
-                </p>
-
-                <p>
-                    Each visit is paced around you: a private room,
-                    an unhurried session and a team that pays attention
-                    to how you feel.
-                </p>
-
-                <ul class="lp-benefits">
-
-                    <li>
-                        <span class="i purple"><?= lp_icon('door') ?></span>
-                        Private rooms for every session
-                    </li>
-
-                    <li>
-                        <span class="i pink"><?= lp_icon('shield') ?></span>
-                        <?= $gap > 0
-                            ? e((string)$gap) . '-minute cleaning gap between sessions'
-                            : 'Rooms prepared between sessions' ?>
-                    </li>
-
-                    <li>
-                        <span class="i purple"><?= lp_icon('star') ?></span>
-                        Loyalty points on completed visits
-                    </li>
-
-                </ul>
-
-                <a class="lp-btn lp-btn-purple"
-                   href="#treatments"
-                   data-scroll>
-                    Explore Wellness
-                </a>
-
-            </div>
-
         </div>
     </section>
 
-    <!-- SPA FACILITIES -->
-    <section class="lp-section" id="spaces">
-        <div class="lp-wrap">
-
-            <header class="lp-head">
-                <p class="lp-eyebrow">Our Spaces</p>
-
-                <h2 class="serif">
-                    Spa Facilities &amp; Sanctuary Spaces
-                </h2>
-
-                <p>
-                    Explore our carefully designed spaces for relaxation,
-                    comfort, and complete rejuvenation.
-                </p>
+    <!-- GALLERY -->
+    <section class="lh-section" id="gallery">
+        <div class="lh-wrap">
+            <header class="lh-head" data-reveal>
+                <p class="lh-eyebrow pink">Gallery</p>
+                <h2 class="serif">Spa Facilities &amp; Sanctuary Spaces</h2>
+                <p>Explore our carefully designed spaces for relaxation, comfort and complete rejuvenation.</p>
             </header>
 
-            <?php if ($facilities): $n = count($facilities); ?>
-
-                <div class="lp-gallery">
-
-                    <?php foreach ($facilities as $i => $f):
-
-                        $span = $i === 0
-                            ? 7
-                            : ($i === 1 ? 5 : intdiv(12, max(1, $n - 2)));
-
-                        $accent = $i % 2 === 0 ? 'purple' : 'pink';
-
-                    ?>
-
-                        <figure
-                            class="lp-g <?= $accent ?>"
-                            style="--span: <?= $span ?>"
-                        >
-
-                            <img
-                                src="<?= e(
-                                    isset($typeImages[$f['room_type']])
-                                        ? (string)room_image_url($typeImages[$f['room_type']])
-                                        : cu_url('/assets/images/' . facility_image((string)$f['room_type']))
-                                ) ?>"
-                                alt="<?= e($f['room_type']) ?>"
-                                loading="lazy"
-                            >
-
+            <?php
+            $tiles = [];
+            foreach ($facilities as $f) {
+                $tiles[] = [
+                    'img'  => isset($typeImages[$f['room_type']]) ? (string)room_image_url($typeImages[$f['room_type']]) : facility_image((string)$f['room_type']),
+                    'tag'  => (int)$f['total'] . ((int)$f['total'] === 1 ? ' room' : ' rooms'),
+                    'name' => (string)$f['room_type'],
+                    'text' => (string)$f['description'],
+                ];
+            }
+            $extras = [
+                ['wellness-collage-1.png', 'Restorative Rituals', 'Unhurried sessions paced around you.'],
+                ['wellness-collage-2.png', 'Aromas &amp; Botanicals', 'Candles, frangipani and herbal compress.'],
+                ['organic-ritual-oils.jpg', 'Organic Ritual Oils', 'Soothing oils to deepen relaxation.'],
+            ];
+            foreach ($extras as $x) {
+                if (count($tiles) >= LANDING_SPACES_LIMIT) break;
+                $tiles[] = ['img' => lp_img($x[0]), 'tag' => '', 'name' => html_entity_decode($x[1]), 'text' => $x[2]];
+            }
+            ?>
+            <?php if ($tiles): ?>
+                <div class="lh-gallery">
+                    <?php
+                    // Keep every row full: 3 columns, widen tiles only when the count needs it.
+                    $nt = count($tiles);
+                    $wide = $nt % 3 === 2 ? [0] : ($nt % 3 === 1 && $nt > 1 ? [0, $nt - 1] : []);
+                    foreach ($tiles as $i => $t): ?>
+                        <figure class="lh-g<?= in_array($i, $wide, true) ? ' wide' : '' ?>" data-reveal>
+                            <img src="<?= e($t['img']) ?>" alt="<?= e($t['name']) ?>" loading="lazy">
                             <figcaption>
-
-                                <span class="tag">
-                                    <?= (int)$f['total'] ?>
-                                    <?= (int)$f['total'] === 1 ? 'room' : 'rooms' ?>
-                                </span>
-
-                                <h3 class="serif">
-                                    <?= e($f['room_type']) ?>
-                                </h3>
-
-                                <p><?= e($f['description']) ?></p>
-
+                                <?php if ($t['tag'] !== ''): ?><span class="tag"><?= e($t['tag']) ?></span><?php endif; ?>
+                                <h3 class="serif"><?= e($t['name']) ?></h3>
+                                <p><?= e($t['text']) ?></p>
                             </figcaption>
-
                         </figure>
-
                     <?php endforeach; ?>
-
                 </div>
-
             <?php endif; ?>
-
         </div>
     </section>
 
     <!-- TESTIMONIALS -->
-    <section class="lp-section lp-testimonials" id="reviews">
-        <div class="lp-wrap">
-
-            <header class="lp-head">
-                <p class="lp-eyebrow pink">Guest Voices</p>
-
-                <h2 class="serif">
-                    Praised for Our Sanctuary Experience
-                </h2>
-
-                <p class="lp-demo-note">
-                    Sample content for layout purposes.
-                    Approved guest reviews will appear here once
-                    a reviews feature is added.
-                </p>
+    <section class="lh-section lh-testimonials" id="reviews">
+        <div class="lh-wrap">
+            <header class="lh-head" data-reveal>
+                <p class="lh-eyebrow pink">Guest Voices</p>
+                <h2 class="serif">Praised for Our Sanctuary Experience</h2>
+                <p class="lh-demo-note">Sample content for layout purposes. Approved guest reviews will appear here once a reviews feature is added.</p>
             </header>
-
-            <div class="lp-quotes">
-
+            <div class="lh-quotes">
                 <?php
-
                 $demo = [
-                    [
-                        'The room was quiet and beautifully prepared. I left feeling completely refreshed.',
-                        'Sample Guest A'
-                    ],
-                    [
-                        'Warm, attentive service from the moment I arrived. A truly calming visit.',
-                        'Sample Guest B'
-                    ],
-                    [
-                        'A perfect way to slow down after a long week. I would happily return.',
-                        'Sample Guest C'
-                    ],
+                    ['The room was quiet and beautifully prepared. I left feeling completely refreshed.', 'Sample Guest A'],
+                    ['Warm, attentive service from the moment I arrived. A truly calming visit.', 'Sample Guest B'],
+                    ['A perfect way to slow down after a long week. I would happily return.', 'Sample Guest C'],
                 ];
-
-                foreach ($demo as $i => [$text, $who]):
-
-                ?>
-
-                    <blockquote class="lp-quote">
-
-                        <span class="i <?= $i % 2 ? 'pink' : 'purple' ?>">
-                            <?= lp_icon('quote') ?>
-                        </span>
-
-                        <div class="stars" aria-label="5 out of 5 stars">
-                            &#9733;&#9733;&#9733;&#9733;&#9733;
-                        </div>
-
+                foreach ($demo as $i => [$text, $who]): ?>
+                    <blockquote class="lh-quote" data-reveal>
+                        <span class="i <?= $i % 2 ? 'pink' : 'purple' ?>"><?= lp_icon('quote') ?></span>
+                        <div class="stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
                         <p><?= e($text) ?></p>
-
-                        <footer>
-                            <strong><?= e($who) ?></strong>
-                            <em>Demo content</em>
-                        </footer>
-
+                        <footer><strong><?= e($who) ?></strong><em>Demo content</em></footer>
                     </blockquote>
-
                 <?php endforeach; ?>
-
             </div>
-
         </div>
     </section>
 
-    <!-- MEMBERSHIP AND PROMOTIONS -->
-    <section class="lp-section lp-promos">
-        <div class="lp-wrap lp-promo-grid">
-
-            <article class="lp-promo lp-promo-purple" id="membership">
-
-                <p class="lp-eyebrow gold">
-                    Sanctuary Membership
-                </p>
-
-                <h2 class="serif">
-                    Experience More with Sanctuary Membership
-                </h2>
-
-                <p>
-                    Enjoy exclusive wellness privileges,
-                    loyalty benefits, and personalized experiences.
-                </p>
-
+    <!-- MEMBERSHIP & RESERVATION -->
+    <section class="lh-section lh-promos">
+        <div class="lh-wrap lh-promo-grid">
+            <article class="lh-promo lh-promo-purple" id="membership" data-reveal>
+                <p class="lh-eyebrow gold">Membership &amp; Rewards</p>
+                <h2 class="serif">Experience More with Sanctuary Membership</h2>
+                <p>Enjoy exclusive wellness privileges, loyalty points and personalized experiences with every visit.</p>
                 <?php if ($tiers): ?>
-
-                    <ul class="lp-tiers">
-
+                    <ul class="lh-tiers">
                         <?php foreach ($tiers as $t): ?>
-
                             <li>
                                 <strong><?= e($t['tier_name']) ?></strong>
-
-                                <span>
-                                    <?= rtrim(rtrim(number_format((float)$t['discount_percentage'], 2), '0'), '.') ?>%
-                                    off &middot;
-                                    <?= rtrim(rtrim(number_format((float)$t['points_multiplier'], 2), '0'), '.') ?>x
-                                    points
-                                </span>
+                                <span><?= rtrim(rtrim(number_format((float)$t['discount_percentage'], 2), '0'), '.') ?>% off &middot; <?= rtrim(rtrim(number_format((float)$t['points_multiplier'], 2), '0'), '.') ?>x points</span>
                             </li>
-
                         <?php endforeach; ?>
-
                     </ul>
-
                 <?php endif; ?>
-
-                <a
-                    class="lp-btn lp-btn-white"
-                    href="<?= e($loggedIn
-                        ? cu_url('/loyalty-rewards.php')
-                        : cu_url('/register.php')) ?>"
-                >
-                    Explore Membership
-                </a>
-
+                <a class="lh-btn lh-btn-white" href="<?= e($loggedIn ? cu_url('/loyalty-rewards.php') : cu_url('/register.php')) ?>"><?= $loggedIn ? 'View My Rewards' : 'Join Now' ?></a>
             </article>
 
-            <article class="lp-promo lp-promo-blush" id="reserve">
-
-                <p class="lp-eyebrow pink">Reservations</p>
-
+            <article class="lh-promo lh-promo-blush" id="reserve" data-reveal>
+                <p class="lh-eyebrow pink">Reservations</p>
                 <h2 class="serif">Reserve Your Visit</h2>
-
-                <p>
-                    Reserve your preferred treatment and discover
-                    your next moment of relaxation.
-                </p>
-
+                <p>Reserve your preferred treatment and discover your next moment of relaxation.</p>
                 <?php if ($hoursRows): ?>
-
-                    <div class="lp-hours" aria-label="Opening hours">
-                        <p class="lp-hours-title"><span class="i pink"><?= lp_icon('clock') ?></span> Opening hours</p>
-                        <dl>
-                            <?php foreach ($hoursRows as $hr): ?>
-                                <div><dt><?= e($hr['days']) ?></dt><dd><?= e($hr['hours']) ?></dd></div>
-                            <?php endforeach; ?>
-                        </dl>
+                    <div class="lh-hours" aria-label="Opening hours">
+                        <p class="lh-hours-title"><span class="i pink"><?= lp_icon('clock') ?></span> Opening hours</p>
+                        <dl><?php foreach ($hoursRows as $hr): ?><div><dt><?= e($hr['days']) ?></dt><dd><?= e($hr['hours']) ?></dd></div><?php endforeach; ?></dl>
                     </div>
-
                 <?php endif; ?>
-
-                <a
-                    class="lp-btn lp-btn-pink"
-                    href="<?= e(cu_url('/book-appointment.php')) ?>"
-                >
-                    Book an Appointment
-                </a>
-
+                <a class="lh-btn lh-btn-pink" href="<?= e(cu_url('/book-appointment.php')) ?>">Book an Appointment</a>
             </article>
-
         </div>
     </section>
 
-    <!-- FINAL CALL TO ACTION -->
-    <section class="lp-final">
-        <div class="lp-wrap">
-
-            <span class="i pink big">
-                <?= lp_icon('lotus') ?>
-            </span>
-
+    <!-- FINAL CTA -->
+    <section class="lh-final">
+        <div class="lh-wrap" data-reveal>
+            <span class="i pink big"><?= lp_icon('lotus') ?></span>
             <h2 class="serif">Your Sanctuary Awaits</h2>
-
-            <p>
-                Take a moment for yourself.
-                Discover the restorative experience waiting
-                at Bella Vista Oasis.
-            </p>
-
-            <div class="lp-actions center">
-
-                <a
-                    class="lp-btn lp-btn-purple"
-                    href="<?= e(cu_url('/book-appointment.php')) ?>"
-                >
-                    Book Your Experience
-                </a>
-
-                <a
-                    class="lp-btn lp-btn-white-line"
-                    href="<?= e(cu_url('/services.php')) ?>"
-                >
-                    Explore Our Treatments
-                </a>
-
+            <p>Take a moment for yourself. Discover the restorative experience waiting at Bella Vista Oasis.</p>
+            <div class="lh-actions center">
+                <a class="lh-btn lh-btn-pink lh-btn-lg" href="<?= e(cu_url('/book-appointment.php')) ?>">Book Appointment</a>
+                <a class="lh-btn lh-btn-glass lh-btn-lg" href="<?= e(cu_url('/services.php')) ?>">Explore Our Treatments</a>
             </div>
-
+            <?php if ($phone !== ''): ?><p class="lh-final-contact">Questions? Call <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $phone)) ?>"><?= e($phone) ?></a></p><?php endif; ?>
         </div>
     </section>
 
 </main>
 
-<?php require __DIR__ . '/includes/footer.php'; ?>
+<?php require __DIR__ . '/includes/footer.php'; ?>  
