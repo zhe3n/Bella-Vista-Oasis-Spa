@@ -61,21 +61,26 @@ function cl_member(PDO $pdo, int $cid): ?array
     return $m;
 }
 
+function cl_reward_map(array $r, array $tierIds): array
+{
+    return [
+        'id' => (int)$r['id'], 'name' => (string)$r['reward_name'], 'description' => (string)($r['description'] ?? ''),
+        'image' => $r['reward_image'] ?: null, 'category' => (string)$r['reward_category'], 'points' => (int)$r['required_points'],
+        'quantity' => $r['available_quantity'] === null ? null : (int)$r['available_quantity'],
+        'max_member' => $r['maximum_per_member'] === null ? null : (int)$r['maximum_per_member'],
+        'from' => $r['valid_from'] ?: null, 'until' => $r['valid_until'] ?: null,
+        'min_tier' => $r['minimum_tier_id'] === null ? null : (int)$r['minimum_tier_id'],
+        'tiers' => $tierIds, 'status' => (string)$r['status'],
+    ];
+}
+
 function cl_rewards(PDO $pdo): array
 {
     $tierSet = [];
     foreach ($pdo->query('SELECT reward_id, tier_id FROM reward_tiers') as $x) $tierSet[(int)$x['reward_id']][] = (int)$x['tier_id'];
     $out = [];
     foreach ($pdo->query("SELECT * FROM rewards WHERE status = 'active' ORDER BY required_points, id") as $r) {
-        $out[] = [
-            'id' => (int)$r['id'], 'name' => (string)$r['reward_name'], 'description' => (string)($r['description'] ?? ''),
-            'image' => $r['reward_image'] ?: null, 'category' => (string)$r['reward_category'], 'points' => (int)$r['required_points'],
-            'quantity' => $r['available_quantity'] === null ? null : (int)$r['available_quantity'],
-            'max_member' => $r['maximum_per_member'] === null ? null : (int)$r['maximum_per_member'],
-            'from' => $r['valid_from'] ?: null, 'until' => $r['valid_until'] ?: null,
-            'min_tier' => $r['minimum_tier_id'] === null ? null : (int)$r['minimum_tier_id'],
-            'tiers' => $tierSet[(int)$r['id']] ?? [], 'status' => (string)$r['status'],
-        ];
+        $out[] = cl_reward_map($r, $tierSet[(int)$r['id']] ?? []);
     }
     return $out;
 }
@@ -89,7 +94,6 @@ function cl_used_counts(PDO $pdo, int $cid): array
     return $out;
 }
 
-/** Returns null when the reward can be redeemed, otherwise the reason it cannot. */
 function cl_block(array $rw, ?array $member, int $balance, array $tiers, int $used): ?string
 {
     $today = date('Y-m-d');
@@ -100,15 +104,55 @@ function cl_block(array $rw, ?array $member, int $balance, array $tiers, int $us
     if (!$member) return 'Membership required';
     if ($member['status'] !== 'active') return 'Membership ' . $member['status'];
     $tid = (int)($member['tier_id'] ?? 0);
-    if ($rw['tiers'] && !in_array($tid, $rw['tiers'], true)) return 'Not available for your tier';
+    $short = max(0, $rw['points'] - $balance);
+    $more = $short > 0 ? ' · needs ' . number_format($short) . ' more points' : '';
+    if ($rw['tiers'] && !in_array($tid, $rw['tiers'], true)) {
+        $names = [];
+        foreach ($rw['tiers'] as $x) if (isset($tiers[$x])) $names[] = $tiers[$x]['tier_name'];
+        return ($names ? 'Exclusive to ' . implode(' / ', $names) . ' members' : 'Not available for your tier') . $more;
+    }
     if ($rw['min_tier'] !== null) {
         $need = (int)($tiers[$rw['min_tier']]['sort_order'] ?? 0);
         $have = isset($tiers[$tid]) ? (int)$tiers[$tid]['sort_order'] : -1;
-        if ($have < $need) return 'Requires ' . ($tiers[$rw['min_tier']]['tier_name'] ?? 'a higher tier') . ' or above';
+        if ($have < $need) return 'Requires ' . ($tiers[$rw['min_tier']]['tier_name'] ?? 'a higher') . ' tier or above' . $more;
     }
-    if ($rw['max_member'] !== null && $used >= $rw['max_member']) return 'Redemption limit reached';
-    if ($balance < $rw['points']) return 'Needs ' . number_format($rw['points'] - $balance) . ' more points';
+    if ($rw['max_member'] !== null && $used >= $rw['max_member']) return 'Redemption limit reached (' . $used . ' of ' . $rw['max_member'] . ' used)';
+    if ($short > 0) return 'Needs ' . number_format($short) . ' more points';
     return null;
+}
+
+function cl_reward_image(?string $file, string $category): array
+{
+    $imgDir = __DIR__ . '/../assets/images/';
+    $upload = __DIR__ . '/../../admin/assets/uploads/rewards/';
+    $map = ['Discount' => 'wellness-collage-1.png', 'Upgrade' => 'wellness-collage-2.png', 'Experience' => 'hero-spa.jpg', 'Add-on' => 'help-support.jpg', 'Product' => 'wellness-collage-2.png'];
+    $fallback = 'hero-spa.jpg';
+    $cat = $map[$category] ?? $fallback;
+    if (!is_file($imgDir . $cat)) $cat = $fallback;
+    $main = null;
+    if ($file && preg_match('/^[A-Za-z0-9._-]+$/', $file) && is_file($upload . $file)) {
+        $main = ADMIN_URL . '/assets/uploads/rewards/' . rawurlencode($file);
+    }
+    return ['src' => $main ?? cu_url('/assets/images/' . $cat), 'fallback' => cu_url('/assets/images/' . $cat)];
+}
+
+function cl_tier_progress(PDO $pdo, int $cid, ?array $member, array $tiers, int $earned): ?array
+{
+    if (!$member || !$member['tier_id'] || !isset($tiers[$member['tier_id']])) return null;
+    $cur = (int)$tiers[$member['tier_id']]['sort_order'];
+    $next = null;
+    foreach ($tiers as $t) if ((int)$t['sort_order'] > $cur) { $next = $t; break; }
+    if (!$next) return null;
+    $st = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE customer_id = ? AND payment_status = 'paid'");
+    $st->execute([$cid]);
+    $spent = (float)$st->fetchColumn();
+    $needSpend = (float)$next['minimum_spending'];
+    $needPts = (int)$next['minimum_points'];
+    $parts = [];
+    if ($needSpend > 0) $parts[] = min(1, $spent / $needSpend);
+    if ($needPts > 0) $parts[] = min(1, $earned / $needPts);
+    $pct = $parts ? (int)floor(min($parts) * 100) : 100;
+    return ['name' => (string)$next['tier_name'], 'pct' => $pct, 'spend_gap' => max(0, $needSpend - $spent), 'points_gap' => max(0, $needPts - $earned)];
 }
 
 /** Newest-first ledger rows with the running balance after each one. */
@@ -152,18 +196,16 @@ function cl_redeem(PDO $pdo, int $cid, int $rewardId, string $token): array
         }
         $member = cl_member($pdo, $cid);
         $tiers = cl_tiers($pdo);
-        $rs = $pdo->prepare("SELECT * FROM rewards WHERE id = ? FOR UPDATE");
+        $rs = $pdo->prepare('SELECT * FROM rewards WHERE id = ? FOR UPDATE');
         $rs->execute([$rewardId]);
-        if (!$rs->fetch()) {
+        $row = $rs->fetch();
+        if (!$row) {
             $pdo->rollBack();
             return ['ok' => false, 'error' => 'That reward could not be found.'];
         }
-        $rw = null;
-        foreach (cl_rewards($pdo) as $x) if ($x['id'] === $rewardId) $rw = $x;
-        if (!$rw) {
-            $pdo->rollBack();
-            return ['ok' => false, 'error' => 'That reward is no longer available.'];
-        }
+        $ts = $pdo->prepare('SELECT tier_id FROM reward_tiers WHERE reward_id = ?');
+        $ts->execute([$rewardId]);
+        $rw = cl_reward_map($row, array_map('intval', $ts->fetchAll(PDO::FETCH_COLUMN)));
         $used = cl_used_counts($pdo, $cid)[$rewardId] ?? 0;
         $balance = cl_balance($pdo, $cid);
         $block = cl_block($rw, $member, $balance, $tiers, $used);
@@ -174,7 +216,17 @@ function cl_redeem(PDO $pdo, int $cid, int $rewardId, string $token): array
             }
             return ['ok' => false, 'error' => $block . '.'];
         }
+        if ($rw['points'] < 1) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'That reward is not available for redemption.'];
+        }
         $ref = 'RDM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $stock = $pdo->prepare('UPDATE rewards SET redeemed_count = redeemed_count + 1' . ($rw['quantity'] !== null ? ', available_quantity = available_quantity - 1' : '') . ' WHERE id = ?' . ($rw['quantity'] !== null ? ' AND available_quantity > 0' : ''));
+        $stock->execute([$rewardId]);
+        if ($stock->rowCount() !== 1) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'Out of stock.'];
+        }
         $pdo->prepare("INSERT INTO reward_redemptions (customer_id, reward_id, points_used, redemption_reference, request_token, redemption_status, processed_by) VALUES (?, ?, ?, ?, ?, 'completed', NULL)")
             ->execute([$cid, $rewardId, $rw['points'], $ref, $token]);
         $redId = (int)$pdo->lastInsertId();
@@ -182,11 +234,43 @@ function cl_redeem(PDO $pdo, int $cid, int $rewardId, string $token): array
             ->execute(['LT-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3))), $cid, -$rw['points'], $redId, mb_substr('Redeemed · ' . $rw['name'], 0, 250)]);
         $txId = (int)$pdo->lastInsertId();
         $pdo->prepare('UPDATE reward_redemptions SET transaction_id = ? WHERE id = ?')->execute([$txId, $redId]);
-        $pdo->prepare('UPDATE rewards SET redeemed_count = redeemed_count + 1' . ($rw['quantity'] !== null ? ', available_quantity = available_quantity - 1' : '') . ' WHERE id = ?')->execute([$rewardId]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         return ['ok' => false, 'error' => 'We could not complete the redemption. Please try again.'];
     }
-    return ['ok' => true, 'message' => $rw['name'] . ' redeemed. Reference ' . $ref . '. Your remaining balance is ' . number_format($balance - $rw['points']) . ' points.'];
+    return ['ok' => true, 'reference' => $ref, 'message' => $rw['name'] . ' redeemed. Voucher ' . $ref . '. Your remaining balance is ' . number_format($balance - $rw['points']) . ' points.'];
+}
+
+function cl_vouchers(PDO $pdo, int $cid): array
+{
+    $st = $pdo->prepare('SELECT d.id, d.redemption_reference, d.points_used, d.redemption_status, d.redeemed_at, w.reward_name, w.reward_category, w.valid_until FROM reward_redemptions d JOIN rewards w ON w.id = d.reward_id WHERE d.customer_id = ? ORDER BY d.id DESC');
+    $st->execute([$cid]);
+    $today = date('Y-m-d');
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $state = strtolower((string)$r['redemption_status']);
+        if ($state === 'completed') $state = ($r['valid_until'] && $r['valid_until'] < $today) ? 'expired' : 'ready';
+        $r['state'] = $state;
+        $r['state_label'] = ['ready' => 'Ready to claim', 'expired' => 'Expired', 'cancelled' => 'Cancelled'][$state] ?? ucfirst($state);
+        $out[] = $r;
+    }
+    return $out;
+}
+
+function cl_enroll_entry(PDO $pdo, int $cid): void
+{
+    $has = $pdo->prepare('SELECT COUNT(*) FROM memberships WHERE customer_id = ?');
+    $has->execute([$cid]);
+    if ((int)$has->fetchColumn() > 0) return;
+    $tier = $pdo->query("SELECT id, tier_name FROM membership_tiers WHERE status = 'active' ORDER BY sort_order, id LIMIT 1")->fetch();
+    if (!$tier) return;
+    $months = 12;
+    $m = $pdo->query("SELECT setting_value FROM loyalty_settings WHERE setting_key = 'membership_term_months'")->fetchColumn();
+    if ($m !== false && (int)$m > 0) $months = (int)$m;
+    $today = date('Y-m-d');
+    $pdo->prepare("INSERT INTO memberships (customer_id, membership_type, start_date, expiry_date, membership_status, tier_id) VALUES (?, ?, ?, ?, 'active', ?)")
+        ->execute([$cid, $tier['tier_name'], $today, date('Y-m-d', strtotime('+' . $months . ' months', strtotime($today))), (int)$tier['id']]);
+    $pdo->prepare("INSERT INTO membership_history (customer_id, previous_tier_id, new_tier_id, change_type, changed_by, change_reason) VALUES (?, NULL, ?, 'enroll', NULL, 'Automatic enrollment at registration')")
+        ->execute([$cid, (int)$tier['id']]);
 }

@@ -62,6 +62,7 @@ try {
         booking_fail('The selected guest no longer exists.');
     }
 
+    tg_ready($pdo);
     $pdo->beginTransaction();
 
     $v = bk_validate($pdo, [
@@ -88,6 +89,7 @@ try {
             $health['conditions'], $health['injuries'], $health['pregnant'],
         ]);
         $newId = (int)$pdo->lastInsertId();
+        tg_sync_single($pdo, $newId, (int)$v['therapist_id']);
         $total = (float)$v['total'];
         $pdo->commit();
     }

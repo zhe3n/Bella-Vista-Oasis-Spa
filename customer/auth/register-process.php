@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/customer-session.php';
+require_once __DIR__ . '/../includes/loyalty-data.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') cu_redirect('/register.php');
 
@@ -49,6 +50,7 @@ try {
     $pdo->prepare('UPDATE customers SET membership_code = ? WHERE id = ?')->execute([sprintf('BV-%06d', $id), $id]);
     $pdo->prepare("INSERT INTO loyalty_transactions (transaction_code, customer_id, transaction_type, points, reference_type, reference_id, description, status) VALUES (?, ?, 'bonus', ?, 'welcome', ?, 'Welcome bonus for new guest profile', 'completed')")
         ->execute(['LT-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3))), $id, CUSTOMER_WELCOME_POINTS, $id]);
+    cl_enroll_entry($pdo, $id);
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();

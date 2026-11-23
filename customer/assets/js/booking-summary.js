@@ -25,13 +25,36 @@
 
   function show(id, on) { var el = $(id); if (el) el.hidden = !on; }
 
+  /* One therapist per guest for simultaneous individual treatments (the server enforces this too). */
+  BV.therapistsNeeded = function () {
+    var svc = BV.selectedService();
+    if (!svc || svc.dataset.perguest !== '1') return 1;
+    return Math.max(1, parseInt($('bkGuests').value, 10) || +svc.dataset.base || 1);
+  };
+
+  function syncTherapists() {
+    var n = BV.therapistsNeeded(), field = $('bkTherapistField'), note = $('bkTherapistNote');
+    if (!field || !note) return;
+    field.hidden = n > 1;
+    note.hidden = n < 2;
+    if (n > 1) {
+      $('bkTherapist').value = '';
+      note.textContent = n + ' therapists are required for your ' + n + ' guests, one per guest, for the whole session. They are not assigned yet: the spa assigns a therapist to each guest after you book. Times without enough free therapists are shown as unavailable.';
+    }
+  }
+
   BV.summary = function () {
+    syncTherapists();
     var p = BV.price();
     var date = $('bkDate').value;
     $('sumDate').textContent = date ? new Date(date + 'T00:00:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '—';
     $('sumTime').textContent = $('bkStart').value && BV.state.slotLabel ? BV.state.slotLabel : '—';
     var th = $('bkTherapist');
-    $('sumTherapist').textContent = th.value ? th.options[th.selectedIndex].text.split(' · ')[0] : 'Any Master Therapist';
+    var need = BV.therapistsNeeded();
+    $('sumTherapist').textContent = need > 1 ? need + ' therapists (one per guest)' : '1 therapist';
+    $('sumAssigned').textContent = need > 1
+      ? 'Not yet assigned · 0 of ' + need + ' (the spa assigns one per guest)'
+      : (th.value ? 'Preferred: ' + th.options[th.selectedIndex].text.split(' · ')[0] + ' (used if free)' : 'Not yet assigned · 0 of 1');
     var rm = $('bkRoom');
     $('sumRoom').textContent = rm.value ? rm.options[rm.selectedIndex].text.split(' · ')[0] : 'Best available';
     if (!p) {

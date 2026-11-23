@@ -51,8 +51,8 @@ $_SESSION['bk_token'] = bin2hex(random_bytes(16));
 
 $pageTitle = 'Book Appointment';
 $activeNav = 'book';
-$pageStyles = ['booking.css', 'booking-responsive.css'];
-$pageScripts = ['booking-validation.js', 'booking-summary.js', 'booking-steps.js', 'booking.js'];
+$pageStyles = ['booking.css', 'booking-responsive.css', 'booking-refine.css'];
+$pageScripts = ['booking-validation.js', 'booking-summary.js', 'booking-steps.js', 'booking.js', 'booking-steps2.js'];
 require __DIR__ . '/includes/header.php';
 
 $tierName = $member ? (string)$member['tier'] : '';
@@ -64,7 +64,7 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
         <div>
             <p class="bk-eyebrow"><span>Rituals &amp; Haven Booking</span></p>
             <h1 class="bk-title">Schedule Your Sanctuary Session</h1>
-            <p class="bk-lead">Choose your treatment, pick a time that suits you, and confirm your private session in four simple steps.</p>
+            <p class="bk-lead">Choose your treatment, pick a time that suits you, and confirm your private session in five simple steps, ending with payment.</p>
         </div>
         <aside class="bk-sanit" aria-label="Sanctuary sanitation standard">
             <span class="bk-sanit-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.4-3 8.2-7 10-4-1.8-7-5.6-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
@@ -80,8 +80,9 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
     <ol class="bk-steps" id="bkSteps" aria-label="Booking progress">
         <li><button type="button" data-go="1"><span class="bk-dot">1</span><span class="bk-step-txt"><small>Step 01</small><b>Guest Identification</b></span></button></li>
         <li><button type="button" data-go="2"><span class="bk-dot">2</span><span class="bk-step-txt"><small>Step 02</small><b>Chamber &amp; Guests</b></span></button></li>
-        <li><button type="button" data-go="3"><span class="bk-dot">3</span><span class="bk-step-txt"><small>Step 03</small><b>Slot Serialization</b></span></button></li>
+        <li><button type="button" data-go="3"><span class="bk-dot">3</span><span class="bk-step-txt"><small>Step 03</small><b>Slot Selection</b></span></button></li>
         <li><button type="button" data-go="4"><span class="bk-dot">4</span><span class="bk-step-txt"><small>Step 04</small><b>Declaration &amp; Waiver</b></span></button></li>
+        <li class="bk-step-next" aria-disabled="true"><span class="bk-step-static"><span class="bk-dot">5</span><span class="bk-step-txt"><small>Step 05</small><b>Payment</b></span></span></li>
         <span class="bk-progress" id="bkProgress" aria-hidden="true"></span>
     </ol>
 
@@ -134,23 +135,38 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                 <section class="bk-card" data-step="2" aria-labelledby="st2" hidden>
                     <p class="bk-label-sm">Treatment &amp; Chamber</p>
                     <h2 class="bk-h2" id="st2">Chamber &amp; Guest Selection</h2>
-                    <div class="bk-svcs" role="radiogroup" aria-label="Treatment">
-                        <?php foreach ($services as $s): ?>
-                        <label class="bk-svc">
-                            <input type="radio" name="service_id" value="<?= (int)$s['id'] ?>" required
-                                   data-name="<?= e($s['service_name']) ?>" data-price="<?= e((string)$s['price']) ?>" data-extra="<?= e((string)$s['extra_fee']) ?>"
-                                   data-base="<?= (int)$s['base_guests'] ?>" data-min="<?= (int)$s['min_guests'] ?>" data-max="<?= (int)$s['max_guests'] ?>"
-                                   data-duration="<?= (int)$s['duration'] ?>" data-code="<?= e(strtoupper((string)$s['room_code'])) ?>" data-durlabel="<?= e(cu_duration_label((int)$s['duration'])) ?>">
-                            <span class="bk-svc-in">
-                                <span class="bk-svc-top"><b><?= e($s['service_name']) ?></b><em><?= cu_peso((float)$s['price']) ?></em></span>
-                                <small><?= e(cu_clean_desc($s['description'] ?? '')) ?></small>
-                                <span class="bk-svc-meta"><?= e(cu_duration_label((int)$s['duration'])) ?> &middot; <?= (int)$s['min_guests'] === (int)$s['max_guests'] ? (int)$s['min_guests'] . ' guest' . ((int)$s['min_guests'] === 1 ? '' : 's') : (int)$s['min_guests'] . '–' . (int)$s['max_guests'] . ' guests' ?><?php if ((float)$s['extra_fee'] > 0): ?> &middot; <?= cu_peso((float)$s['extra_fee']) ?> per extra guest<?php endif; ?></span>
-                            </span>
-                        </label>
-                        <?php endforeach; ?>
+                    <div class="bk-pick" id="bkPick">
+                        <div class="bk-pick-head">
+                            <label for="bkSvcSearch">Selected Treatment</label>
+                            <input type="search" id="bkSvcSearch" placeholder="Search treatments&hellip;" autocomplete="off" aria-controls="bkSvcList">
+                        </div>
+                        <div class="bk-svcs bk-svcs-compact" id="bkSvcList" role="radiogroup" aria-label="Treatment">
+                            <?php foreach ($services as $s):
+                                $mn = (int)$s['min_guests']; $mx = (int)$s['max_guests'];
+                                $gl = $mn === $mx ? $mn . ' guest' . ($mn === 1 ? '' : 's') : $mn . '–' . $mx . ' guests';
+                            ?>
+                            <label class="bk-svc" data-search="<?= e(strtolower($s['service_name'])) ?>">
+                                <input type="radio" name="service_id" value="<?= (int)$s['id'] ?>" required
+                                       data-name="<?= e($s['service_name']) ?>" data-price="<?= e((string)$s['price']) ?>" data-extra="<?= e((string)$s['extra_fee']) ?>"
+                                       data-base="<?= (int)$s['base_guests'] ?>" data-min="<?= (int)$s['min_guests'] ?>" data-max="<?= (int)$s['max_guests'] ?>"
+                                       data-perguest="<?= (int)$s['per_guest'] ?>" data-duration="<?= (int)$s['duration'] ?>" data-code="<?= e(strtoupper((string)$s['room_code'])) ?>" data-durlabel="<?= e(cu_duration_label((int)$s['duration'])) ?>">
+                                <span class="bk-svc-in">
+                                    <span class="bk-svc-top"><b><?= e($s['service_name']) ?></b><em><?= cu_peso((float)$s['price']) ?></em></span>
+                                    <span class="bk-svc-meta"><?= e(cu_duration_label((int)$s['duration'])) ?> &middot; <?= e($gl) ?><?php if ((float)$s['extra_fee'] > 0): ?> &middot; <?= cu_peso((float)$s['extra_fee']) ?> per extra guest<?php endif; ?></span>
+                                    <span class="bk-svc-desc" hidden><?= e(cu_clean_desc($s['description'] ?? '')) ?></span>
+                                </span>
+                            </label>
+                            <?php endforeach; ?>
+                        </div>
+                        <p class="bk-pick-empty" id="bkSvcEmpty" hidden>No treatment matches your search.</p>
+                        <div class="bk-selcard" id="bkSelCard" hidden aria-live="polite">
+                            <div class="bk-selcard-top"><b id="bkSelName"></b><em id="bkSelPrice"></em></div>
+                            <p id="bkSelDesc"></p>
+                            <div class="bk-selcard-foot"><span id="bkSelMeta"></span><button type="button" class="bk-link" id="bkSelChange">Change treatment</button></div>
+                        </div>
                     </div>
                     <div class="bk-grid2">
-                        <div class="bk-field"><label for="bkGuests">Number of Guests</label><select id="bkGuests" name="guests"></select></div>
+                        <div class="bk-field"><label for="bkGuests">Number of Guests</label><select id="bkGuests" name="guests"></select><small class="bk-field-note" id="bkGuestNote" hidden></small></div>
                         <div class="bk-field"><label for="bkRoom">Preferred Chamber</label>
                             <select id="bkRoom" name="room_id">
                                 <option value="">Best available chamber</option>
@@ -158,14 +174,15 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                                 <option value="<?= (int)$r['id'] ?>" data-code="<?= e($r['code']) ?>" data-cap="<?= (int)$r['cap'] ?>" <?= $r['bookable'] ? '' : 'disabled' ?>><?= e($r['room_name']) ?> &middot; <?= e((string)$r['room_type']) ?><?= $r['cap'] > 0 ? ' &middot; up to ' . (int)$r['cap'] . ' guest' . ($r['cap'] === 1 ? '' : 's') : '' ?><?= $r['bookable'] ? '' : ' (unavailable)' ?></option>
                                 <?php endforeach; ?>
                             </select></div>
-                        <div class="bk-field bk-span2"><label for="bkTherapist">Preferred Therapist</label>
+                        <div class="bk-field bk-span2" id="bkTherapistField"><label for="bkTherapist">Preferred Therapist</label>
                             <select id="bkTherapist" name="therapist_id">
-                                <option value="">Any Master Therapist</option>
+                                <option value="">Any available therapist</option>
                                 <?php foreach ($therapists as $t): ?>
                                 <option value="<?= (int)$t['id'] ?>"><?= e($t['full_name']) ?> &middot; <?= e((string)$t['specialization']) ?></option>
                                 <?php endforeach; ?>
                             </select></div>
                     </div>
+                    <p class="bk-note" id="bkTherapistNote" hidden></p>
                     <p class="bk-note">Your preferred chamber or therapist is used when free for your slot; otherwise the next open one is assigned.</p>
                     <p class="bk-msg" data-msg="2" aria-live="polite"></p>
                     <div class="bk-actions"><button type="button" class="bk-btn bk-btn-line" data-prev>&larr; Back</button><button type="button" class="bk-btn bk-btn-primary" data-next>Continue to Scheduling &rarr;</button></div>
@@ -205,7 +222,7 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                         <label><input type="checkbox" name="c5" value="1"> <span>I consent to the applicable wellness and treatment declaration.</span></label>
                     </div>
                     <p class="bk-msg" data-msg="4" aria-live="polite"></p>
-                    <div class="bk-actions"><button type="button" class="bk-btn bk-btn-line" data-prev>&larr; Back</button></div>
+                    <div class="bk-actions"><button type="button" class="bk-btn bk-btn-line" data-prev>&larr; Back</button><button type="button" class="bk-btn bk-btn-primary" data-submit>Continue to Payment &rarr;</button></div>
                 </section>
             </div>
 
@@ -216,7 +233,8 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                     <dl class="bk-dl">
                         <div><dt>Reserved Date</dt><dd id="sumDate">—</dd></div>
                         <div><dt>Window Slot</dt><dd id="sumTime">—</dd></div>
-                        <div><dt>Master Practitioner</dt><dd id="sumTherapist">Any Master Therapist</dd></div>
+                        <div><dt>Therapists Required</dt><dd id="sumTherapist">1 therapist</dd></div>
+                        <div><dt>Assigned by Admin</dt><dd id="sumAssigned">Not yet assigned</dd></div>
                         <div><dt>Chamber</dt><dd id="sumRoom">Best available</dd></div>
                         <div><dt>Guests</dt><dd id="sumGuests">—</dd></div>
                     </dl>
@@ -227,8 +245,8 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                         <div class="bk-row bk-subtotal"><span>Subtotal</span><b id="sumSubtotal">—</b></div>
                     </div>
                     <div class="bk-total"><span>Total Payable:</span><b id="sumTotal">₱0</b></div>
-                    <button type="submit" class="bk-btn bk-btn-primary bk-confirm" id="bkConfirm" form="bookingForm">Confirm Appointment &amp; Generate QR Pass</button>
-                    <p class="bk-fine">Saved as <strong>pending</strong> until the spa confirms. No online payment.</p>
+                    <button type="button" class="bk-btn bk-btn-primary bk-confirm" id="bkConfirm">Continue to Service Selection</button>
+                    <p class="bk-fine">Your booking stays <strong>pending</strong> until the spa confirms it. You choose how to pay in Step 5.</p>
                 </section>
             </aside>
         </div>
@@ -236,9 +254,9 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
 
     <div class="bk-modal" id="bkModal" role="dialog" aria-modal="true" aria-labelledby="bkModalTitle" hidden>
         <div class="bk-modal-card">
-            <h3 class="bk-h2" id="bkModalTitle">Confirm your appointment?</h3>
+            <h3 class="bk-h2" id="bkModalTitle">Continue to payment?</h3>
             <p id="bkModalText"></p>
-            <div class="bk-actions"><button type="button" class="bk-btn bk-btn-line" id="bkModalNo">Review again</button><button type="button" class="bk-btn bk-btn-primary" id="bkModalYes">Yes, confirm</button></div>
+            <div class="bk-actions"><button type="button" class="bk-btn bk-btn-line" id="bkModalNo">Review again</button><button type="button" class="bk-btn bk-btn-primary" id="bkModalYes">Yes, continue</button></div>
         </div>
     </div>
 </main>

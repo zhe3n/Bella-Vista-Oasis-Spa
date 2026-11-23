@@ -349,7 +349,7 @@
             dtItem(dl, 'Guests', String(a.guests));
             dtItem(dl, 'Date', a.date_label);
             dtItem(dl, 'Time', a.start_label + ' – ' + a.end_label);
-            dtItem(dl, 'Therapist', a.therapist_name);
+            dtItem(dl, a.therapist_count > 1 ? 'Therapists' : 'Therapist', a.therapist_name, a.therapist_sub || '');
             dtItem(dl, 'Room', a.room_name);
             dtItem(dl, 'Total Amount', a.total_label);
             dtItem(dl, 'Amount Received', a.paid_label);

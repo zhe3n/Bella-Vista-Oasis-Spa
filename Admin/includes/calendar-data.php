@@ -520,6 +520,7 @@ function cal_check(PDO $pdo, int $id, array $in): array
 
 function cal_reschedule(PDO $pdo, int $id, array $in): array
 {
+    tg_ready($pdo);
     try {
         $pdo->beginTransaction();
         $m = cal_prepare_move($pdo, $id, $in, true);
@@ -543,6 +544,7 @@ function cal_reschedule(PDO $pdo, int $id, array $in): array
         $pdo->prepare(
             'UPDATE appointments SET room_id = ?, therapist_id = ?, appointment_date = ?, start_time = ?, end_time = ? WHERE id = ?'
         )->execute([$m['room_id'], $m['therapist_id'] > 0 ? $m['therapist_id'] : null, $m['date'], $m['start'], $m['end'], $id]);
+        tg_sync_single($pdo, $id, (int)$m['therapist_id']);
         if ($pol['forfeit']) {
             $pdo->prepare('UPDATE appointments SET cancellation_forfeited = 1 WHERE id = ?')->execute([$id]);
         }

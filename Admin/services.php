@@ -133,6 +133,7 @@ require __DIR__ . '/includes/header.php';
                         'price'         => $s['price'],
                         'base_capacity' => $s['base_capacity'],
                         'max_capacity'  => $s['max_capacity'],
+                        'therapist_per_guest' => $s['therapist_per_guest'],
                         'bookings'      => $s['bookings'],
                     ];
                     $json = json_encode($payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
@@ -257,6 +258,7 @@ require __DIR__ . '/includes/header.php';
                 <div class="field"><label for="sv_duration">Duration (minutes)</label><input type="number" id="sv_duration" name="duration" min="15" max="480" step="5" required></div>
                 <div class="field"><label for="sv_base">Base Guests</label><input type="number" id="sv_base" name="base_capacity" min="1" max="20" required></div>
                 <div class="field"><label for="sv_max">Maximum Guests</label><input type="number" id="sv_max" name="max_capacity" min="1" max="20" required></div>
+                <div class="field field-full"><label for="sv_perguest" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sv_perguest" name="therapist_per_guest" value="1"> One therapist per guest (simultaneous individual treatments)</label><p class="cell-sub">When on, a booking needs as many therapists as guests (for example 4 guests need 4 therapists). Leave it off for treatments that one therapist handles for the whole group.</p></div>
                 <div class="field field-full"><label for="sv_desc">Description</label><textarea id="sv_desc" name="description" rows="3" maxlength="1000"></textarea></div>
             </div>
             <p class="cell-sub" id="svHint">The room code links this service to rooms named with the same code, for example SR-1 and SR-2 for code SR. Guests choose between Base Guests and Maximum Guests when booking, and only rooms with enough physical capacity are offered. Extra guests above Base Guests pay the extra guest fee from Settings.</p>

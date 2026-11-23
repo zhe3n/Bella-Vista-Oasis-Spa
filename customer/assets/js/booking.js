@@ -163,7 +163,7 @@
             option.textContent =
                 g + (g === 1 ? ' guest' : ' guests') +
                 (extra > 0 && g > base
-                    ? ' (extra guest fee applies)'
+                    ? ' (extra fee)'
                     : '');
 
             guests.appendChild(option);
@@ -220,6 +220,16 @@
                 : '',
             !!res.date_status
         );
+
+        if (res.therapist_message) {
+
+            var tm = document.createElement('p');
+
+            tm.className = 'bk-hint bk-therapist-msg';
+            tm.textContent = res.therapist_message;
+
+            slotsBox.appendChild(tm);
+        }
 
         if (!res.slots.length) {
 
@@ -563,7 +573,8 @@
             p.name + ' · ' +
             $('sumDate').textContent + ' · ' +
             $('sumTime').textContent + ' · ' +
-            $('sumGuests').textContent + ' · Total ' +
+            $('sumGuests').textContent + ' · ' +
+            BV.therapistsNeeded() + (BV.therapistsNeeded() === 1 ? ' therapist' : ' therapists') + ' required · Total ' +
             BV.peso(p.total) + '.';
 
         modal.hidden = false;
@@ -599,7 +610,7 @@
 
         confirmBtn.disabled = true;
 
-        confirmBtn.textContent = 'Confirming…';
+        confirmBtn.textContent = 'Saving…';
 
         form.submit();
     });

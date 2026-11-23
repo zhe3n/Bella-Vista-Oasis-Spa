@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../includes/customer-auth-check.php';
 require_once __DIR__ . '/../includes/booking-bridge.php';
+require_once __DIR__ . '/../../admin/includes/payment-verification.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') cu_redirect('/book-appointment.php');
 
@@ -77,4 +78,5 @@ $result = cu_pick_room_and_book($pdo, (int)$currentCustomer['id'], [
 if (!$result['ok']) booking_fail((string)$result['error'], $back);
 
 cu_clear_old();
+if (pv_ready($pdo)) cu_redirect('/payment.php?id=' . (int)$result['id'] . '&from=booking');
 cu_redirect('/booking-confirmation.php?id=' . (int)$result['id']);

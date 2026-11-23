@@ -23,6 +23,9 @@ $totals = cl_totals($pdo, $cid);
 $balance = $totals['balance'];
 $rewards = cl_rewards($pdo);
 $used = cl_used_counts($pdo, $cid);
+$vouchers = cl_vouchers($pdo, $cid);
+$newVoucher = (string)($_SESSION['cu_voucher'] ?? '');
+unset($_SESSION['cu_voucher']);
 $phone = cu_setting('contact_phone');
 
 $available = 0;
@@ -30,10 +33,10 @@ $next = null;
 foreach ($rewards as $i => $rw) {
     $rewards[$i]['block'] = cl_block($rw, $member, $balance, $tiers, $used[$rw['id']] ?? 0);
     if ($rewards[$i]['block'] === null) $available++;
-    elseif ($next === null && $rw['points'] > $balance && $member && $member['status'] === 'active') $next = $rw;
+    elseif ($next === null && str_starts_with((string)$rewards[$i]['block'], 'Needs ')) $next = $rw;
 }
-$progress = 100;
-if ($next) $progress = max(4, min(100, (int)floor($balance / $next['points'] * 100)));
+$progress = $next ? max(0, min(100, (int)floor($balance / $next['points'] * 100))) : 100;
+$tierProgress = cl_tier_progress($pdo, $cid, $member, $tiers, $totals['earned']);
 
 if ($tier) {
     $benefitLabel = $tier['tier_name'];
@@ -58,7 +61,6 @@ $pages = max(1, (int)ceil($totalRows / $perPage));
 $pg = $showAll ? max(1, min($pages, (int)($_GET['page'] ?? 1))) : 1;
 $rows = $showAll ? array_slice($history, ($pg - 1) * $perPage, $perPage) : array_slice($history, 0, 5);
 
-$images = ['Discount' => 'treatment-single-room.jpg', 'Upgrade' => 'wellness-collage-1.jpg', 'Experience' => 'hero-spa.jpg', 'Add-on' => 'treatment-couples-suite.jpg', 'Product' => 'wellness-collage-2.jpg'];
 function lr_icon(string $n): string
 {
     $p = [
@@ -134,7 +136,11 @@ require __DIR__ . '/includes/header.php';
                 <div class="lr-progress" role="progressbar" aria-valuenow="<?= $progress ?>" aria-valuemin="0" aria-valuemax="100"><i style="width: <?= $progress ?>%"></i></div>
                 <p class="lr-progress-note"><?= number_format($next['points'] - $balance) ?> more points to unlock <strong><?= e($next['name']) ?></strong></p>
                 <?php elseif ($member && $member['status'] === 'active'): ?>
-                <p class="lr-progress-note">You have enough points for every reward in the catalog that is open to you.</p>
+                <p class="lr-progress-note"><?= $available > 0 ? 'You have enough points for every reward currently open to you.' : 'No reward is open to your membership tier right now.' ?></p>
+                <?php endif; ?>
+                <?php if ($tierProgress): ?>
+                <div class="lr-progress tier" role="progressbar" aria-valuenow="<?= $tierProgress['pct'] ?>" aria-valuemin="0" aria-valuemax="100"><i style="width: <?= $tierProgress['pct'] ?>%"></i></div>
+                <p class="lr-progress-note">Next tier <strong><?= e($tierProgress['name']) ?></strong>:<?= $tierProgress['spend_gap'] > 0 ? ' PHP ' . number_format($tierProgress['spend_gap']) . ' more in paid spending' : '' ?><?= $tierProgress['points_gap'] > 0 ? ($tierProgress['spend_gap'] > 0 ? ' and' : '') . ' ' . number_format($tierProgress['points_gap']) . ' more earned points' : '' ?><?= ($tierProgress['spend_gap'] <= 0 && $tierProgress['points_gap'] <= 0) ? ' requirements met, ask the concierge to upgrade you.' : '.' ?></p>
                 <?php endif; ?>
                 <div class="lr-actions">
                     <a class="lp-btn lp-btn-purple" href="#rewards" data-scroll><?= lr_icon('gift') ?>Redeem Rewards</a>
@@ -176,8 +182,9 @@ require __DIR__ . '/includes/header.php';
             <?php if ($rewards): ?>
             <div class="lr-rewards">
                 <?php foreach ($rewards as $i => $rw):
-                    $fallbackImg = cu_url('/assets/images/' . ($images[$rw['category']] ?? 'hero-spa.jpg'));
-                    $img = $rw['image'] ? ADMIN_URL . '/assets/uploads/rewards/' . rawurlencode($rw['image']) : $fallbackImg;
+                    $im = cl_reward_image($rw['image'], $rw['category']);
+                    $fallbackImg = $im['fallback'];
+                    $img = $im['src'];
                     $ok = $rw['block'] === null; $accent = $i % 2 ? 'pink' : 'purple';
                     $needMore = $rw['block'] !== null && str_starts_with($rw['block'], 'Needs '); ?>
                 <article class="lp-card lr-reward <?= $ok ? '' : 'locked' ?>">
@@ -187,6 +194,7 @@ require __DIR__ . '/includes/header.php';
                         <p class="sv-desc"><?= e($rw['description']) ?></p>
                         <div class="lr-cost"><b><?= number_format($rw['points']) ?></b> points</div>
                         <p class="lr-status <?= $ok ? 'ok' : '' ?>"><?= $ok ? 'Available' . ($rw['quantity'] !== null ? ' · ' . $rw['quantity'] . ' left' : '') : e($rw['block']) ?><?= $rw['until'] ? ' · valid until ' . e(date('M j, Y', strtotime($rw['until']))) : '' ?></p>
+                        <?php if ($rw['max_member'] !== null): ?><p class="lr-limit">Limit <?= (int)$rw['max_member'] ?> per member · you have redeemed <?= (int)($used[$rw['id']] ?? 0) ?></p><?php endif; ?>
                         <form method="post" action="<?= e(cu_url('/auth/redeem-process.php')) ?>" class="lr-form" data-name="<?= e($rw['name']) ?>" data-points="<?= (int)$rw['points'] ?>">
                             <?= csrf_field() ?>
                             <input type="hidden" name="reward_id" value="<?= (int)$rw['id'] ?>">
@@ -198,6 +206,52 @@ require __DIR__ . '/includes/header.php';
                 <?php endforeach; ?>
             </div>
             <?php else: ?><p class="lp-empty">New rewards are being curated. Please check back soon.</p><?php endif; ?>
+        </div>
+    </section>
+
+    <section class="lp-section" id="vouchers">
+        <div class="lp-wrap">
+            <header class="lp-head">
+                <p class="lp-eyebrow">Vouchers</p>
+                <h2 class="serif">My Redeemed Rewards</h2>
+                <p>Show your voucher code at the front desk to claim your reward.</p>
+            </header>
+            <?php if ($vouchers): ?>
+            <div class="lr-vouchers">
+                <?php foreach ($vouchers as $v): ?>
+                <article class="lr-voucher <?= e($v['state']) ?><?= $v['redemption_reference'] === $newVoucher ? ' fresh' : '' ?>">
+                    <div class="lr-v-head">
+                        <span class="lr-v-cat"><?= lr_icon('gift') ?><?= e($v['reward_category']) ?></span>
+                        <span class="lr-vstate <?= e($v['state']) ?>"><?= e($v['state_label']) ?></span>
+                    </div>
+                    <h3 class="serif"><?= e($v['reward_name']) ?></h3>
+                    <div class="lr-v-code">
+                        <div><small>Voucher code</small><b><?= e($v['redemption_reference']) ?></b></div>
+                        <button type="button" class="lr-copy" data-copy="<?= e($v['redemption_reference']) ?>" aria-label="Copy voucher code <?= e($v['redemption_reference']) ?>"><span class="lr-copy-label">Copy</span></button>
+                    </div>
+                    <dl class="lr-v-meta">
+                        <div><dt>Points used</dt><dd><?= number_format((int)$v['points_used']) ?></dd></div>
+                        <div><dt>Redeemed</dt><dd><?= e(date('M j, Y', strtotime((string)$v['redeemed_at']))) ?></dd></div>
+                        <div><dt>Expires</dt><dd><?= $v['valid_until'] ? e(date('M j, Y', strtotime((string)$v['valid_until']))) : 'No expiry' ?></dd></div>
+                    </dl>
+                    <div class="lr-v-how">
+                        <strong>How to claim</strong>
+                        <?php if ($v['state'] === 'ready'): ?>
+                        <ol>
+                            <li>Show this voucher code to the front desk before your session begins<?= $phone !== '' ? ' (questions? call ' . e($phone) . ')' : '' ?>.</li>
+                            <li>Our staff will verify the code against your account.</li>
+                            <li>One use only. Not exchangeable for cash.</li>
+                        </ol>
+                        <?php elseif ($v['state'] === 'expired'): ?>
+                        <p>This voucher has expired and can no longer be claimed.</p>
+                        <?php else: ?>
+                        <p>This redemption was cancelled and can no longer be claimed.</p>
+                        <?php endif; ?>
+                    </div>
+                </article>
+                <?php endforeach; ?>
+            </div>
+            <?php else: ?><p class="lp-empty">You have not redeemed any rewards yet. Redeemed vouchers will appear here.</p><?php endif; ?>
         </div>
     </section>
 

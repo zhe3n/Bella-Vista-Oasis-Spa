@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/calendar-data.php';
+require_once __DIR__ . '/therapist-group.php';
 
 const TA_DAYS = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
 const TA_PHOTO_MAX = 2097152;
@@ -25,7 +26,7 @@ function ta_ready(PDO $pdo): bool
             return false;
         }
     }
-    return true;
+    return tg_ready($pdo);
 }
 
 function ta_has_profile(PDO $pdo): bool
@@ -167,12 +168,7 @@ function ta_eligibility(PDO $pdo, array $base, int $tid, string $date, int $star
             return ['eligible' => false, 'reason' => 'Outside shift (' . ta_range_label($shift['start'], $shift['end']) . ')', 'compatible' => $compat];
         }
     }
-    $stmt = $pdo->prepare(
-        "SELECT start_time, end_time FROM appointments
-         WHERE therapist_id = ? AND appointment_date = ? AND id <> ? AND appointment_status IN ('pending', 'confirmed', 'completed')" . ($lock ? ' FOR UPDATE' : '')
-    );
-    $stmt->execute([$tid, $date, $excludeId]);
-    foreach ($stmt->fetchAll() as $c) {
+    foreach (tg_busy_rows($pdo, $tid, $date, $excludeId, $lock) as $c) {
         $s = appt_minutes((string)$c['start_time']);
         $e = appt_minutes((string)$c['end_time']);
         if ($start < $e && $s < $end) {
@@ -186,7 +182,7 @@ function ta_appt_row(PDO $pdo, int $id, bool $lock = false): ?array
 {
     $stmt = $pdo->prepare(
         'SELECT a.id, a.service_id, a.room_id, a.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.total_amount,
-                c.full_name AS customer, s.service_name, r.room_name, t.full_name AS therapist_name
+                c.full_name AS customer, s.service_name, r.room_name, t.full_name AS therapist_name, a.guest_count, a.therapists_required, s.therapist_per_guest
          FROM appointments a
          LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN therapists t ON t.id = a.therapist_id
@@ -197,10 +193,29 @@ function ta_appt_row(PDO $pdo, int $id, bool $lock = false): ?array
     return $r ?: null;
 }
 
-function ta_appt_card(array $a): array
+function ta_appt_card(array $a, array $assign = []): array
 {
     $tid = $a['therapist_id'] !== null ? (int)$a['therapist_id'] : 0;
+    $guests   = max(1, (int)($a['guest_count'] ?? 1));
+    $stored   = $a['therapists_required'] ?? null;
+    $required = ($stored !== null && (int)$stored > 0) ? (int)$stored : ((int)($a['therapist_per_guest'] ?? 0) === 1 ? $guests : 1);
+    if (!$assign && $tid > 0) {
+        $assign = [1 => ['id' => $tid, 'name' => (string)($a['therapist_name'] ?? '')]];
+    }
+    $slots = [];
+    $names = [];
+    foreach ($assign as $g => $x) {
+        $slots[] = ['guest_no' => (int)$g, 'therapist_id' => (int)$x['id'], 'therapist' => (string)$x['name']];
+        $names[] = (string)$x['name'];
+    }
+    if ($assign) {
+        $tid = (int)reset($assign)['id'];
+    }
     return [
+        'guests'       => $guests,
+        'required'     => $required,
+        'assigned'     => count($slots),
+        'assignments'  => $slots,
         'id'           => (int)$a['id'],
         'code'         => appt_code((int)$a['id']),
         'customer'     => (string)($a['customer'] ?? '—'),
@@ -217,7 +232,7 @@ function ta_appt_card(array $a): array
         'status_label' => ucfirst(str_replace('_', ' ', (string)$a['appointment_status'])),
         'amount'       => peso($a['total_amount']),
         'therapist_id' => $tid,
-        'therapist'    => $tid ? (string)($a['therapist_name'] ?? '') : '',
+        'therapist'    => $tid ? implode(', ', $names) : '',
     ];
 }
 
@@ -232,6 +247,8 @@ function ta_recommend(PDO $pdo, int $apptId): ?array
     $s    = appt_minutes((string)$a['start_time']);
     $e    = appt_minutes((string)$a['end_time']);
     $list = [];
+    $assignMap = tg_assigned_many($pdo, [$apptId])[$apptId] ?? [];
+    $curIds = array_column($assignMap, 'id');
     foreach ($base['th'] as $id => $t) {
         $el = ta_eligibility($pdo, $base, $id, $date, $s, $e, $apptId, (string)$a['service_name']);
         $list[] = [
@@ -242,7 +259,7 @@ function ta_recommend(PDO $pdo, int $apptId): ?array
             'eligible'       => $el['eligible'],
             'compatible'     => $el['compatible'],
             'reason'         => $el['reason'],
-            'current'        => $id === (int)($a['therapist_id'] ?? 0),
+            'current'        => in_array($id, $curIds, true),
         ];
     }
     usort($list, static function (array $x, array $y): int {
@@ -250,7 +267,7 @@ function ta_recommend(PDO $pdo, int $apptId): ?array
         $ry = ($y['eligible'] ? 0 : 2) + ($y['compatible'] ? 0 : 1);
         return $rx <=> $ry ?: $x['id'] <=> $y['id'];
     });
-    return ['appointment' => ta_appt_card($a), 'therapists' => $list];
+    return ['appointment' => ta_appt_card($a, $assignMap), 'therapists' => $list];
 }
 
 function ta_assign(PDO $pdo, int $apptId, int $tid, int $adminId, bool $override, string $notes): array
@@ -271,6 +288,10 @@ function ta_assign(PDO $pdo, int $apptId, int $tid, int $adminId, bool $override
             $pdo->rollBack();
             return ta_fail('Past appointments cannot be reassigned.');
         }
+        if (tg_required_for($pdo, $a['therapists_required'] ?? null, (int)$a['service_id'], (int)$a['guest_count']) > 1) {
+            $pdo->rollBack();
+            return ta_fail('This booking needs one therapist per guest. Assign a therapist to each guest individually.');
+        }
         $prev = $a['therapist_id'] !== null ? (int)$a['therapist_id'] : 0;
 
         if ($tid === 0) {
@@ -279,6 +300,7 @@ function ta_assign(PDO $pdo, int $apptId, int $tid, int $adminId, bool $override
                 return ta_fail('This appointment is already unassigned.');
             }
             $pdo->prepare('UPDATE appointments SET therapist_id = NULL WHERE id = ?')->execute([$apptId]);
+            tg_sync_single($pdo, $apptId, 0, $adminId);
             $msg = 'Therapist removed. The booking is back in the unassigned queue.';
         } else {
             if ($tid === $prev) {
@@ -296,6 +318,7 @@ function ta_assign(PDO $pdo, int $apptId, int $tid, int $adminId, bool $override
                 return ta_fail($base['th'][$tid]['full_name'] . ' (' . $base['th'][$tid]['specialization'] . ') is not a specialization match for ' . $a['service_name'] . '.', ['needs_override' => true]);
             }
             $pdo->prepare('UPDATE appointments SET therapist_id = ? WHERE id = ?')->execute([$tid, $apptId]);
+            tg_sync_single($pdo, $apptId, $tid, $adminId);
             $msg = $base['th'][$tid]['full_name'] . ' is now assigned to ' . appt_code($apptId) . '.' . (!$el['compatible'] ? ' (Specialization override recorded.)' : '');
             if (!$el['compatible']) {
                 $notes = trim('Override: not a specialization match. ' . $notes);
@@ -312,6 +335,98 @@ function ta_assign(PDO $pdo, int $apptId, int $tid, int $adminId, bool $override
         return ta_fail('Unable to save the assignment right now.');
     }
     return ['ok' => true, 'message' => $msg];
+}
+
+function ta_assign_group(PDO $pdo, int $apptId, array $map, int $adminId, bool $override, string $notes): array
+{
+    $notes = mb_substr(trim($notes), 0, 300);
+    try {
+        $pdo->beginTransaction();
+        tg_lock($pdo);
+        $a = ta_appt_row($pdo, $apptId, true);
+        if (!$a) {
+            $pdo->rollBack();
+            return ta_fail('That appointment no longer exists.');
+        }
+        if (!in_array((string)$a['appointment_status'], ['pending', 'confirmed'], true)) {
+            $pdo->rollBack();
+            return ta_fail('Only pending or confirmed appointments can be assigned.');
+        }
+        if ((string)$a['appointment_date'] < date('Y-m-d')) {
+            $pdo->rollBack();
+            return ta_fail('Past appointments cannot be reassigned.');
+        }
+        $required = tg_required_for($pdo, $a['therapists_required'] ?? null, (int)$a['service_id'], (int)$a['guest_count']);
+        if ($required < 2) {
+            $pdo->rollBack();
+            return ta_fail('This booking uses a single therapist. Use Assign Therapist instead.');
+        }
+        $want = [];
+        for ($g = 1; $g <= $required; $g++) {
+            $want[$g] = max(0, (int)($map[$g] ?? 0));
+        }
+        $picked = array_filter($want);
+        if (count($picked) !== count(array_unique($picked))) {
+            $pdo->rollBack();
+            return ta_fail('A therapist cannot be assigned to more than one guest of the same booking.');
+        }
+        $cur  = tg_assigned($pdo, $apptId);
+        $base = ta_base($pdo);
+        $date = (string)$a['appointment_date'];
+        $s    = appt_minutes((string)$a['start_time']);
+        $e    = appt_minutes((string)$a['end_time']);
+        $changed = [];
+        $mismatch = [];
+        foreach ($want as $g => $tid) {
+            $old = (int)($cur[$g] ?? 0);
+            if ($tid === $old) {
+                continue;
+            }
+            $changed[$g] = [$old, $tid];
+            if ($tid === 0) {
+                continue;
+            }
+            $el = ta_eligibility($pdo, $base, $tid, $date, $s, $e, $apptId, (string)$a['service_name'], true);
+            if (!$el['eligible']) {
+                $pdo->rollBack();
+                return ta_fail('Guest ' . $g . ': ' . ($base['th'][$tid]['full_name'] ?? 'That therapist') . ' is not available (' . ($el['reason'] !== '' ? $el['reason'] : 'unavailable') . ').');
+            }
+            if (!$el['compatible']) {
+                $mismatch[$g] = true;
+            }
+        }
+        if (!$changed) {
+            $pdo->rollBack();
+            return ta_fail('No changes to save.');
+        }
+        if ($mismatch && !$override) {
+            $pdo->rollBack();
+            return ta_fail('One or more therapists are not a specialization match for ' . $a['service_name'] . '.', ['needs_override' => true]);
+        }
+        $del = $pdo->prepare('DELETE FROM appointment_therapists WHERE appointment_id = ? AND guest_no = ?');
+        foreach ($changed as $g => $x) {
+            $del->execute([$apptId, $g]);
+        }
+        $ins = $pdo->prepare('INSERT INTO appointment_therapists (appointment_id, guest_no, therapist_id, assigned_by) VALUES (?, ?, ?, ?)');
+        $log = $pdo->prepare('INSERT INTO therapist_assignment_logs (appointment_id, previous_therapist_id, new_therapist_id, assigned_by, notes) VALUES (?, ?, ?, ?, ?)');
+        foreach ($changed as $g => [$old, $new]) {
+            if ($new > 0) {
+                $ins->execute([$apptId, $g, $new, $adminId ?: null]);
+            }
+            $note = trim('Guest ' . $g . (isset($mismatch[$g]) ? ' (specialization override)' : '') . ($notes !== '' ? ': ' . $notes : ''));
+            $log->execute([$apptId, $old ?: null, $new ?: null, $adminId ?: null, mb_substr($note, 0, 300)]);
+        }
+        tg_mirror($pdo, $apptId);
+        $assigned = count(tg_assigned($pdo, $apptId));
+        $pdo->commit();
+    } catch (Throwable $ex) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('[BVO therapists group] ' . $ex->getMessage());
+        return ta_fail('Unable to save the assignments right now.');
+    }
+    return ['ok' => true, 'message' => 'Assignments saved for ' . appt_code($apptId) . ': ' . $assigned . ' of ' . $required . ' therapists assigned.'];
 }
 
 function ta_next_label(string $date, int $start, string $today): string
@@ -380,9 +495,10 @@ function ta_load(PDO $pdo): array
     $now   = cal_now_minutes();
 
     $rows = $pdo->query(
-        "SELECT a.id, a.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, c.full_name AS customer, s.service_name
-         FROM appointments a LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
-         WHERE a.therapist_id IS NOT NULL AND a.appointment_status IN ('pending', 'confirmed', 'completed')
+        "SELECT a.id, p.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, c.full_name AS customer, s.service_name
+         FROM " . tg_pairs_sql($pdo) . " p JOIN appointments a ON a.id = p.appointment_id
+         LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
+         WHERE a.appointment_status IN ('pending', 'confirmed', 'completed')
          ORDER BY a.appointment_date ASC, a.start_time ASC"
     )->fetchAll();
 
@@ -490,7 +606,7 @@ function ta_load(PDO $pdo): array
 
     $stmt = $pdo->prepare(
         "SELECT a.id, a.service_id, a.room_id, a.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.total_amount,
-                c.full_name AS customer, s.service_name, r.room_name, t.full_name AS therapist_name
+                c.full_name AS customer, s.service_name, r.room_name, t.full_name AS therapist_name, a.guest_count, a.therapists_required, s.therapist_per_guest
          FROM appointments a
          LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN therapists t ON t.id = a.therapist_id
@@ -499,20 +615,36 @@ function ta_load(PDO $pdo): array
     );
     $stmt->execute([$today]);
     $future = $stmt->fetchAll();
+    $assignMap = tg_assigned_many($pdo, array_map(static fn(array $x): int => (int)$x['id'], $future));
+    $pairStmt = $pdo->prepare(
+        "SELECT a.id, p.therapist_id, a.appointment_date, a.start_time, a.end_time
+         FROM " . tg_pairs_sql($pdo) . " p JOIN appointments a ON a.id = p.appointment_id
+         WHERE a.appointment_status IN ('pending', 'confirmed') AND a.appointment_date >= ?"
+    );
+    $pairStmt->execute([$today]);
+    $futurePairs = $pairStmt->fetchAll();
 
     $queue = [];
     $assignable = [];
     $eligibleN = 0;
     $coveredN = 0;
     foreach ($future as $a) {
-        $card = ta_appt_card($a);
+        $card = ta_appt_card($a, $assignMap[(int)$a['id']] ?? []);
         $assignable[] = $card;
         $eligibleN++;
         $reason = '';
-        if ($card['therapist_id'] === 0) {
+        $anyLeave = false;
+        foreach ($card['assignments'] as $as) {
+            if (ta_leave($base, $as['therapist_id'], $card['date']) !== null) {
+                $anyLeave = true;
+            }
+        }
+        if ($card['assigned'] === 0) {
             $reason = 'unassigned';
-        } elseif (ta_leave($base, $card['therapist_id'], $card['date']) !== null) {
+        } elseif ($anyLeave) {
             $reason = 'on_leave';
+        } elseif ($card['assigned'] < $card['required']) {
+            $reason = 'partial';
         } else {
             $coveredN++;
         }
@@ -523,9 +655,13 @@ function ta_load(PDO $pdo): array
 
     $alerts = [];
     $un = count(array_filter($queue, static fn(array $q): bool => $q['reason'] === 'unassigned'));
-    $rl = count($queue) - $un;
+    $pt = count(array_filter($queue, static fn(array $q): bool => $q['reason'] === 'partial'));
+    $rl = count($queue) - $un - $pt;
     if ($un > 0) {
         $alerts[] = ['type' => 'unassigned', 'level' => 'warn', 'title' => $un . ($un === 1 ? ' unassigned appointment' : ' unassigned appointments'), 'detail' => 'These bookings need a therapist.', 'action' => 'queue', 'label' => 'Open Queue'];
+    }
+    if ($pt > 0) {
+        $alerts[] = ['type' => 'partial', 'level' => 'warn', 'title' => $pt . ($pt === 1 ? ' group booking needs' : ' group bookings need') . ' more therapists', 'detail' => 'Not every guest has a therapist yet.', 'action' => 'queue', 'label' => 'Open Queue'];
     }
     if ($rl > 0) {
         $alerts[] = ['type' => 'reassign', 'level' => 'warn', 'title' => $rl . ($rl === 1 ? ' booking' : ' bookings') . ' assigned to a therapist on leave', 'detail' => 'Reassign these to an available therapist.', 'action' => 'queue', 'label' => 'Reassign'];
@@ -539,15 +675,13 @@ function ta_load(PDO $pdo): array
         }
         $alerts[] = ['type' => 'leave', 'level' => 'info', 'title' => $base['th'][$tid]['full_name'] . ' is on leave', 'detail' => $n ? $n . ' session' . ($n === 1 ? '' : 's') . ' still assigned during the leave.' : 'No sessions are assigned during the leave.', 'action' => 'availability', 'id' => $tid, 'label' => 'Manage'];
     }
-    foreach (array_slice(ta_conflicts(array_filter($future, static fn(array $r): bool => $r['therapist_id'] !== null)), 0, 5) as $c) {
+    foreach (array_slice(ta_conflicts($futurePairs), 0, 5) as $c) {
         $alerts[] = ['type' => 'conflict', 'level' => 'danger', 'title' => 'Schedule conflict: ' . $base['th'][$c['therapist_id']]['full_name'], 'detail' => appt_code($c['a']) . ' overlaps ' . appt_code($c['b']) . ' on ' . appt_date_label($c['date']) . '.', 'action' => 'assign', 'id' => $c['b'], 'label' => 'Resolve'];
     }
     $perDay = [];
-    foreach ($future as $a) {
-        if ($a['therapist_id'] !== null) {
-            $k = (int)$a['therapist_id'] . '|' . $a['appointment_date'];
-            $perDay[$k] = ($perDay[$k] ?? 0) + 1;
-        }
+    foreach ($futurePairs as $a) {
+        $k = (int)$a['therapist_id'] . '|' . $a['appointment_date'];
+        $perDay[$k] = ($perDay[$k] ?? 0) + 1;
     }
     foreach ($perDay as $k => $n) {
         [$tid, $d] = explode('|', $k);
@@ -597,9 +731,10 @@ function ta_week(PDO $pdo, string $anyDate, int $tid = 0): array
     [$from, $to] = cal_range('week', $anyDate);
 
     $stmt = $pdo->prepare(
-        "SELECT a.id, a.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, c.full_name AS customer, s.service_name
-         FROM appointments a LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
-         WHERE a.therapist_id IS NOT NULL AND a.appointment_date BETWEEN ? AND ? AND a.appointment_status IN ('pending', 'confirmed', 'completed')
+        "SELECT a.id, p.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, c.full_name AS customer, s.service_name
+         FROM " . tg_pairs_sql($pdo) . " p JOIN appointments a ON a.id = p.appointment_id
+         LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
+         WHERE a.appointment_date BETWEEN ? AND ? AND a.appointment_status IN ('pending', 'confirmed', 'completed')
          ORDER BY a.appointment_date ASC, a.start_time ASC"
     );
     $stmt->execute([$from, $to]);
@@ -695,11 +830,11 @@ function ta_detail(PDO $pdo, int $id): ?array
     }
     $stmt = $pdo->prepare(
         "SELECT a.id, a.service_id, a.room_id, a.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.total_amount,
-                c.full_name AS customer, s.service_name, r.room_name, t.full_name AS therapist_name
+                c.full_name AS customer, s.service_name, r.room_name, t.full_name AS therapist_name, a.guest_count, a.therapists_required, s.therapist_per_guest
          FROM appointments a
          LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN therapists t ON t.id = a.therapist_id
-         WHERE a.therapist_id = ? AND a.appointment_status IN ('pending', 'confirmed') AND a.appointment_date >= ?
+         WHERE a.id IN (SELECT pp.appointment_id FROM " . tg_pairs_sql($pdo) . " pp WHERE pp.therapist_id = ?) AND a.appointment_status IN ('pending', 'confirmed') AND a.appointment_date >= ?
          ORDER BY a.appointment_date ASC, a.start_time ASC LIMIT 20"
     );
     $stmt->execute([$id, $data['today']]);
@@ -777,7 +912,7 @@ function ta_save_availability(PDO $pdo, array $in, int $adminId): array
 
     $msg = $t['full_name'] . ($status === 'on_leave' ? ' is marked on leave from ' . appt_date_label($eff) . '.' : ' is marked available from ' . appt_date_label($eff) . '.');
     if ($status === 'on_leave') {
-        $q = $pdo->prepare("SELECT COUNT(*) FROM appointments WHERE therapist_id = ? AND appointment_status IN ('pending', 'confirmed') AND appointment_date >= ? AND (? IS NULL OR appointment_date <= ?)");
+        $q = $pdo->prepare("SELECT COUNT(*) FROM appointments WHERE id IN (SELECT pp.appointment_id FROM " . tg_pairs_sql($pdo) . " pp WHERE pp.therapist_id = ?) AND appointment_status IN ('pending', 'confirmed') AND appointment_date >= ? AND (? IS NULL OR appointment_date <= ?)");
         $q->execute([$tid, $eff, $end, $end]);
         $n = (int)$q->fetchColumn();
         if ($n > 0) {
@@ -1021,7 +1156,7 @@ function ta_save_therapist(PDO $pdo, array $in, array $files, ?int $id, ?callabl
 
     $msg = $id === null ? $full . ' was registered as a new therapist.' : $full . ' was updated.';
     if ($id !== null && $availability === 'on_leave') {
-        $q = $pdo->prepare("SELECT COUNT(*) FROM appointments WHERE therapist_id = ? AND appointment_status IN ('pending', 'confirmed') AND appointment_date >= ?");
+        $q = $pdo->prepare("SELECT COUNT(*) FROM appointments WHERE id IN (SELECT pp.appointment_id FROM " . tg_pairs_sql($pdo) . " pp WHERE pp.therapist_id = ?) AND appointment_status IN ('pending', 'confirmed') AND appointment_date >= ?");
         $q->execute([$newId, date('Y-m-d')]);
         $n = (int)$q->fetchColumn();
         if ($n > 0) {
@@ -1029,4 +1164,89 @@ function ta_save_therapist(PDO $pdo, array $in, array $files, ?int $id, ?callabl
         }
     }
     return ['ok' => true, 'id' => $newId, 'message' => $msg];
+}
+/** Day snapshot used to count the therapists free for a time window (customer booking and group assignment). */
+function tg_context(PDO $pdo, string $date, int $excludeId = 0): array
+{
+    $base = ta_base($pdo);
+    $st = $pdo->prepare(
+        "SELECT p.therapist_id, a.id AS appointment_id, a.start_time, a.end_time FROM " . tg_pairs_sql($pdo) . " p JOIN appointments a ON a.id = p.appointment_id
+         WHERE a.appointment_date = ? AND a.id <> ? AND a.appointment_status NOT IN ('cancelled', 'no_show')"
+    );
+    $st->execute([$date, $excludeId]);
+    $busy = [];
+    $assignedCount = [];
+    foreach ($st->fetchAll() as $r) {
+        $busy[(int)$r['therapist_id']][] = [appt_minutes((string)$r['start_time']), appt_minutes((string)$r['end_time'])];
+        $assignedCount[(int)$r['appointment_id']] = ($assignedCount[(int)$r['appointment_id']] ?? 0) + 1;
+    }
+
+    /* Therapists other bookings still need but Admin has not assigned yet. They are not busy, but they are spoken for. */
+    $demand = [];
+    $q = $pdo->prepare(
+        "SELECT a.id, a.start_time, a.end_time, a.guest_count, a.therapists_required, a.service_id
+         FROM appointments a WHERE a.appointment_date = ? AND a.id <> ? AND a.appointment_status NOT IN ('cancelled', 'no_show')"
+    );
+    $q->execute([$date, $excludeId]);
+    foreach ($q->fetchAll() as $r) {
+        $need = tg_required_for($pdo, $r['therapists_required'], (int)$r['service_id'], max(1, (int)$r['guest_count']));
+        $open = $need - ($assignedCount[(int)$r['id']] ?? 0);
+        if ($open > 0) {
+            $demand[] = [appt_minutes((string)$r['start_time']), appt_minutes((string)$r['end_time']), $open];
+        }
+    }
+    return ['base' => $base, 'busy' => $busy, 'demand' => $demand, 'date' => $date];
+}
+
+/**
+ * Therapist capacity for one window: how many therapists are free for the whole window, how many are already
+ * spoken for by other bookings that still wait for an assignment (at the busiest moment), and what is left.
+ */
+function tg_capacity(array $ctx, int $s, int $e, string $serviceName = ''): array
+{
+    $free = count(tg_available($ctx, $s, $e, $serviceName));
+    $points = [$s];
+    foreach ($ctx['demand'] ?? [] as [$ds, $de, $n]) {
+        if ($ds > $s && $ds < $e) {
+            $points[] = $ds;
+        }
+    }
+    $peak = 0;
+    foreach ($points as $p) {
+        $sum = 0;
+        foreach ($ctx['demand'] ?? [] as [$ds, $de, $n]) {
+            if ($ds <= $p && $p < $de && $ds < $e && $s < $de) {
+                $sum += $n;
+            }
+        }
+        $peak = max($peak, $sum);
+    }
+    return ['free' => $free, 'reserved' => $peak, 'spare' => max(0, $free - $peak)];
+}
+
+/** Therapists who are free for the entire window (start..end minutes), in the order they should be offered. */
+function tg_available(array $ctx, int $s, int $e, string $serviceName = ''): array
+{
+    $out = [];
+    foreach ($ctx['base']['th'] as $tid => $t) {
+        $tid = (int)$tid;
+        if (!in_array(strtolower((string)($t['availability_status'] ?? 'available')), ['available', 'on_leave'], true)) {
+            continue;
+        }
+        if (ta_emp($ctx['base'], $tid) === 'inactive' || ta_leave($ctx['base'], $tid, $ctx['date']) !== null) {
+            continue;
+        }
+        $sh = ta_shift($ctx['base'], $tid, $ctx['date']);
+        if ($sh !== null && (!$sh['on'] || $s < $sh['start'] || $e > $sh['end'])) {
+            continue;
+        }
+        foreach ($ctx['busy'][$tid] ?? [] as [$bs, $be]) {
+            if ($s < $be && $bs < $e) {
+                continue 2;
+            }
+        }
+        $out[] = ['id' => $tid, 'name' => (string)$t['full_name'], 'specialization' => (string)($t['specialization'] ?? ''), 'compatible' => $serviceName === '' || ta_compat((string)($t['specialization'] ?? ''), $serviceName)];
+    }
+    usort($out, static fn(array $x, array $y): int => ((int)$y['compatible'] <=> (int)$x['compatible']) ?: $x['id'] <=> $y['id']);
+    return $out;
 }

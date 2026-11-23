@@ -50,7 +50,7 @@ require __DIR__ . '/includes/header.php';
 <section class="card">
     <p class="label-small">Setup Required</p>
     <h2 class="card-title">Therapist assignment tables are missing</h2>
-    <p class="confirm-text">Import <strong>database/therapist-assignment-extensions.sql</strong> in phpMyAdmin (database bella_vista_oasis). It makes appointments.therapist_id nullable (so a booking can be unassigned) and adds four new tables: therapist_shifts, therapist_leaves, therapist_capacity and therapist_assignment_logs. Existing records are not touched. Then refresh this page.</p>
+    <p class="confirm-text">Import <strong>database/therapist-assignment-extensions.sql</strong> in phpMyAdmin (database bella_vista_oasis). (Multiple-therapist support for group bookings is created automatically; database/therapist-group-assignment.sql is the optional manual version.) It makes appointments.therapist_id nullable (so a booking can be unassigned) and adds four new tables: therapist_shifts, therapist_leaves, therapist_capacity and therapist_assignment_logs. Existing records are not touched. Then refresh this page.</p>
 </section>
 <?php else: ?>
 

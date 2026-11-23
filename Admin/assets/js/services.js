@@ -77,6 +77,7 @@
         $('#sv_duration').value = data ? data.duration : 60;
         $('#sv_base').value = data ? data.base_capacity : 1;
         $('#sv_max').value = data ? data.max_capacity : 1;
+        $('#sv_perguest').checked = !!(data && data.therapist_per_guest);
         $('#sv_desc').value = data ? data.description : '';
         codeInput.readOnly = !!(data && data.bookings > 0);
         codeInput.title = codeInput.readOnly ? 'The room code is locked because this treatment has bookings.' : '';

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/settings-data.php';
+require_once __DIR__ . '/therapist-group.php';
 
 const BK_FAMILY_CODE = 'FL';
 
@@ -299,22 +300,27 @@ function bk_validate(PDO $pdo, array $in, int $excludeId, bool $lock, bool $chec
         }
     }
 
-    if ($therapistId > 0) {
-        $therapistErr = bk_therapist_check($pdo, $therapistId, $date, $startMin, $endMin);
+    $therapistIds = $therapistId > 0 ? [$therapistId] : [];
+    if ($excludeId > 0 && tg_ready($pdo)) {
+        foreach (tg_assigned($pdo, $excludeId) as $guestNo => $otherId) {
+            if ($guestNo >= 2 && !in_array($otherId, $therapistIds, true)) {
+                $therapistIds[] = $otherId;
+            }
+        }
+    }
+    foreach ($therapistIds as $tid) {
+        $therapistErr = bk_therapist_check($pdo, $tid, $date, $startMin, $endMin);
         if ($therapistErr !== null) {
             return $fail($therapistErr);
         }
     }
 
-    $sql = "SELECT room_id, therapist_id, start_time, end_time FROM appointments
+    $sql = "SELECT room_id, start_time, end_time FROM appointments
             WHERE appointment_date = ? AND id <> ?
               AND appointment_status NOT IN ('cancelled', 'no_show')
-              AND (room_id = ?" . ($therapistId > 0 ? ' OR therapist_id = ?' : '') . ')'
+              AND room_id = ?"
         . ($lock ? ' FOR UPDATE' : '');
     $params = [$date, $excludeId, $roomId];
-    if ($therapistId > 0) {
-        $params[] = $therapistId;
-    }
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     foreach ($stmt->fetchAll() as $c) {
@@ -323,8 +329,14 @@ function bk_validate(PDO $pdo, array $in, int $excludeId, bool $lock, bool $chec
         if ((int)$c['room_id'] === $roomId && $startMin < $e + $gap && $s < $endMin + $gap) {
             return $fail('That room is booked ' . bk_label($s) . ' – ' . bk_label($e) . ($gap > 0 ? ' and needs a ' . $gap . '-minute cleaning gap between bookings.' : '.'));
         }
-        if ($therapistId > 0 && (int)$c['therapist_id'] === $therapistId && $startMin < $e && $s < $endMin) {
-            return $fail('That therapist is already booked ' . bk_label($s) . ' – ' . bk_label($e) . '.');
+    }
+    foreach ($therapistIds as $tid) {
+        foreach (tg_busy_rows($pdo, $tid, $date, $excludeId, $lock) as $c) {
+            $s = bk_min((string)$c['start_time']);
+            $e = bk_min((string)$c['end_time']);
+            if ($startMin < $e && $s < $endMin) {
+                return $fail('That therapist is already booked ' . bk_label($s) . ' – ' . bk_label($e) . '.');
+            }
         }
     }
 

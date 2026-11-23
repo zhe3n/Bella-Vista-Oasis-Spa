@@ -27,7 +27,8 @@ function sv_peso(float $amount): string
 
 function sv_list(PDO $pdo): array
 {
-    $sql = "SELECT s.id, s.service_name, s.room_code, s.description, s.duration, s.price, s.base_capacity, s.max_capacity,
+    tg_ready($pdo);
+    $sql = "SELECT s.id, s.service_name, s.room_code, s.description, s.duration, s.price, s.base_capacity, s.max_capacity, s.therapist_per_guest,
                    (SELECT COUNT(*) FROM rooms r WHERE r.room_name LIKE CONCAT(s.room_code, '-%')) AS room_total,
                    (SELECT COUNT(*) FROM rooms r WHERE r.room_name LIKE CONCAT(s.room_code, '-%') AND LOWER(r.room_status) NOT IN ('maintenance', 'cleaning')) AS room_open,
                    (SELECT COUNT(*) FROM appointments a WHERE a.service_id = s.id) AS bookings
@@ -40,6 +41,7 @@ function sv_list(PDO $pdo): array
         $r['price']         = (float)$r['price'];
         $r['base_capacity'] = (int)$r['base_capacity'];
         $r['max_capacity']  = (int)$r['max_capacity'];
+        $r['therapist_per_guest'] = (int)$r['therapist_per_guest'];
         $r['room_total']    = (int)$r['room_total'];
         $r['room_open']     = (int)$r['room_open'];
         $r['bookings']      = (int)$r['bookings'];
@@ -112,6 +114,7 @@ function sv_input(PDO $pdo, array $in, ?int $id): array
         'price' => number_format((float)$price, 2, '.', ''),
         'base'  => (int)$base,
         'max'   => (int)$max,
+        'per'   => !empty($in['therapist_per_guest']) ? 1 : 0,
     ]];
 }
 
@@ -132,9 +135,10 @@ function sv_create(PDO $pdo, array $in): array
         return $c;
     }
     $v = $c['v'];
+    tg_ready($pdo);
     try {
-        $pdo->prepare('INSERT INTO services (service_name, room_code, description, duration, price, base_capacity, max_capacity) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$v['name'], $v['code'], $v['desc'] !== '' ? $v['desc'] : null, $v['dur'], $v['price'], $v['base'], $v['max']]);
+        $pdo->prepare('INSERT INTO services (service_name, room_code, description, duration, price, base_capacity, max_capacity, therapist_per_guest) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$v['name'], $v['code'], $v['desc'] !== '' ? $v['desc'] : null, $v['dur'], $v['price'], $v['base'], $v['max'], $v['per']]);
         $id = (int)$pdo->lastInsertId();
     } catch (PDOException $e) {
         error_log('[BVO services create] ' . $e->getMessage());
@@ -160,9 +164,10 @@ function sv_update(PDO $pdo, int $id, array $in): array
     if ($v['code'] !== strtoupper((string)$cur['room_code']) && (int)$cur['bookings'] > 0) {
         return sv_fail('The room code cannot change because this treatment already has ' . (int)$cur['bookings'] . ' booking' . ((int)$cur['bookings'] === 1 ? '' : 's') . ' on record.');
     }
+    tg_ready($pdo);
     try {
-        $pdo->prepare('UPDATE services SET service_name = ?, room_code = ?, description = ?, duration = ?, price = ?, base_capacity = ?, max_capacity = ? WHERE id = ?')
-            ->execute([$v['name'], $v['code'], $v['desc'] !== '' ? $v['desc'] : null, $v['dur'], $v['price'], $v['base'], $v['max'], $id]);
+        $pdo->prepare('UPDATE services SET service_name = ?, room_code = ?, description = ?, duration = ?, price = ?, base_capacity = ?, max_capacity = ?, therapist_per_guest = ? WHERE id = ?')
+            ->execute([$v['name'], $v['code'], $v['desc'] !== '' ? $v['desc'] : null, $v['dur'], $v['price'], $v['base'], $v['max'], $v['per'], $id]);
     } catch (PDOException $e) {
         error_log('[BVO services update] ' . $e->getMessage());
         if ($e->getCode() === '23000') {

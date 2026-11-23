@@ -37,6 +37,9 @@ try {
     switch ($action) {
         case 'assign':
             ta_out(ta_assign($pdo, (int)($_POST['appointment_id'] ?? 0), (int)($_POST['therapist_id'] ?? 0), $adminId, !empty($_POST['override']), (string)($_POST['notes'] ?? '')));
+        case 'assign_group':
+            $guestMap = $_POST['guest'] ?? [];
+            ta_out(ta_assign_group($pdo, (int)($_POST['appointment_id'] ?? 0), is_array($guestMap) ? $guestMap : [], $adminId, !empty($_POST['override']), (string)($_POST['notes'] ?? '')));
         case 'save_availability':
             ta_out(ta_save_availability($pdo, $_POST, $adminId));
         case 'create_therapist':

@@ -4,6 +4,7 @@ require_once __DIR__ . '/customer-session.php';
 require_once __DIR__ . '/../../admin/includes/dashboard-data.php';
 require_once __DIR__ . '/../../admin/includes/availability-data.php';
 require_once __DIR__ . '/../../admin/includes/qr-checkin-data.php';
+require_once __DIR__ . '/../../admin/includes/therapists-data.php';
 
 const CU_BOOKING_WINDOW_DAYS = 60;
 
@@ -32,6 +33,7 @@ function cu_api_guard(): int
 
 function cu_service_options(PDO $pdo): array
 {
+    tg_ready($pdo);
     $cfg = bk_config($pdo);
     $out = [];
     $caps = [];
@@ -41,7 +43,7 @@ function cu_service_options(PDO $pdo): array
         $cap = ($r['maximum_capacity'] !== null && (int)$r['maximum_capacity'] > 0) ? (int)$r['maximum_capacity'] : 99;
         $caps[$c] = max($caps[$c] ?? 0, $cap);
     }
-    foreach ($pdo->query("SELECT s.id, s.service_name, s.room_code, s.description, s.duration, s.price, s.base_capacity, s.max_capacity FROM services s WHERE EXISTS (SELECT 1 FROM rooms r WHERE r.room_name LIKE CONCAT(s.room_code, '-%')) ORDER BY s.id")->fetchAll() as $s) {
+    foreach ($pdo->query("SELECT s.id, s.service_name, s.room_code, s.description, s.duration, s.price, s.base_capacity, s.max_capacity, s.therapist_per_guest FROM services s WHERE EXISTS (SELECT 1 FROM rooms r WHERE r.room_name LIKE CONCAT(s.room_code, '-%')) ORDER BY s.id")->fetchAll() as $s) {
         $code = strtoupper((string)$s['room_code']);
         $base = max(1, (int)$s['base_capacity']);
         $max  = max($base, (int)$s['max_capacity']);
@@ -54,6 +56,7 @@ function cu_service_options(PDO $pdo): array
         $s['room_cap'] = $roomCap > 0 && $roomCap < 99 ? $roomCap : 0;
         $s['extra_fee'] = $max > $base ? $cfg['extra_fee'] : 0.0;
         $s['base_guests'] = $base;
+        $s['per_guest'] = (int)($s['therapist_per_guest'] ?? 0) === 1 ? 1 : 0;
         $out[$s['id']] = $s;
     }
     return $out;
@@ -81,10 +84,47 @@ function cu_merged_slots(PDO $pdo, string $date, int $serviceId, int $guests = 0
         if (!$m['available'] && $m['reason'] === 'Booked') $m['reason'] = 'Fully booked';
     }
     unset($m);
+
+    /* A time is only offered when a free chamber AND enough free therapists exist for the whole treatment.
+       Therapists other bookings still wait for are counted as taken, so two pending bookings cannot promise the same people. */
+    $needed = 1;
+    $therapistMessage = '';
+    if ($serviceId > 0 && tg_ready($pdo)) {
+        $st = $pdo->prepare('SELECT service_name, base_capacity FROM services WHERE id = ?');
+        $st->execute([$serviceId]);
+        $svcRow = $st->fetch();
+        if ($svcRow) {
+            $needed = tg_required($pdo, $serviceId, $guests > 0 ? $guests : max(1, (int)$svcRow['base_capacity']));
+            $ctx = tg_context($pdo, (string)$res['date']);
+            $before = false;
+            $after = false;
+            foreach ($merged as &$m) {
+                if (!$m['available']) continue;
+                $before = true;
+                $cap = tg_capacity($ctx, bk_min((string)$m['start']), bk_min((string)$m['end']), (string)$svcRow['service_name']);
+                $m['therapists_free'] = $cap['spare'];
+                if ($cap['spare'] < $needed) {
+                    $m['available'] = false;
+                    $m['reason'] = $needed > 1 ? 'Not enough therapists' : 'No therapist free';
+                } else {
+                    $after = true;
+                }
+            }
+            unset($m);
+            if ($before && !$after) {
+                $therapistMessage = $needed > 1
+                    ? 'Not enough therapists are available on this date for ' . $needed . ' guests (' . $needed . ' therapists required, one per guest). Please choose another date or fewer guests.'
+                    : 'No therapist is free on this date. Please choose another date.';
+            }
+        }
+    }
+
     return [
-        'date'        => $res['date'],
-        'date_status' => $res['date_status'],
-        'slots'       => array_values($merged),
+        'date'               => $res['date'],
+        'date_status'        => $res['date_status'],
+        'slots'              => array_values($merged),
+        'therapists_needed'  => $needed,
+        'therapist_message'  => $therapistMessage,
     ];
 }
 
@@ -111,6 +151,7 @@ function cu_booking_ready(PDO $pdo): bool
         if (!$pdo->query("SHOW COLUMNS FROM appointments LIKE 'membership_discount'")->fetch()) {
             $pdo->exec('ALTER TABLE appointments ADD COLUMN membership_discount DECIMAL(10,2) NOT NULL DEFAULT 0.00');
         }
+        tg_ready($pdo);
         $ok = true;
     } catch (Throwable $e) {
         error_log('[BVO booking ready] ' . $e->getMessage());
@@ -181,6 +222,11 @@ function cu_pick_room_and_book(PDO $pdo, int $customerId, array $in, array $heal
         usort($candidates, static fn(array $a, array $b): int => ((int)$b['id'] === $prefer) <=> ((int)$a['id'] === $prefer));
     }
     $therapistId = max(0, (int)($opts['therapist_id'] ?? 0));
+    $needed = tg_required($pdo, $serviceId, $wanted);
+    if ($needed > 1) {
+        $therapistId = 0; /* one therapist per guest is assigned by Admin, never picked here */
+    }
+    $tgOk = tg_ready($pdo);
     $member = cu_booking_member($pdo, $customerId);
     $pct = $member ? (float)$member['discount_pct'] : 0.0;
     $ready = cu_booking_ready($pdo);
@@ -189,6 +235,9 @@ function cu_pick_room_and_book(PDO $pdo, int $customerId, array $in, array $heal
     foreach ($candidates as $room) {
         $pdo->beginTransaction();
         try {
+            if ($tgOk) {
+                tg_lock($pdo);
+            }
             $v = bk_validate($pdo, [
                 'service_id'   => $serviceId,
                 'room_id'      => (int)$room['id'],
@@ -207,6 +256,17 @@ function cu_pick_room_and_book(PDO $pdo, int $customerId, array $in, array $heal
                 continue;
             }
 
+            /* Therapists are only counted here, never assigned: Admin assigns real people after the booking is saved. */
+            if ($tgOk) {
+                $cap = tg_capacity(tg_context($pdo, (string)$v['date']), (int)$v['start_min'], (int)$v['end_min'], (string)$v['service']['service_name']);
+                if ($cap['spare'] < $needed) {
+                    $pdo->rollBack();
+                    return ['ok' => false, 'error' => $needed > 1
+                        ? 'Not enough therapists are available for ' . $needed . ' guests at that time (' . $cap['spare'] . ' free, ' . $needed . ' required). Please choose another time or fewer guests.'
+                        : 'No therapist is free at that time. Please choose another time.'];
+                }
+            }
+
             /* The server decides every amount: price, extra-guest fee and the member discount. */
             $gross    = (float)$v['total'];
             $discount = $pct > 0 ? round($gross * $pct / 100, 2) : 0.0;
@@ -218,8 +278,16 @@ function cu_pick_room_and_book(PDO $pdo, int $customerId, array $in, array $heal
                 $cols .= ', membership_discount';
                 $vals[] = $discount;
             }
+            if ($tgOk) {
+                $cols .= ', therapists_required';
+                $vals[] = $needed;
+            }
             $pdo->prepare('INSERT INTO appointments (' . $cols . ') VALUES (' . implode(', ', array_fill(0, count($vals), '?')) . ')')->execute($vals);
             $id = (int)$pdo->lastInsertId();
+
+            if ($therapistId > 0) {
+                tg_sync_single($pdo, $id, $therapistId);
+            }
 
             if ($ready && !empty($opts['waiver'])) {
                 $pdo->prepare('INSERT INTO appointment_waivers (appointment_id, customer_id, waiver_version, consent_status, accepted_at) VALUES (?, ?, ?, ?, ?)')
@@ -229,7 +297,7 @@ function cu_pick_room_and_book(PDO $pdo, int $customerId, array $in, array $heal
             $name = (string)$pdo->query('SELECT full_name FROM customers WHERE id = ' . $customerId)->fetchColumn();
             $pdo->prepare('INSERT INTO notifications (admin_id, title, message, created_at) VALUES (NULL, ?, ?, ?)')->execute([
                 'New online booking',
-                $name . ' booked ' . $v['service']['service_name'] . ' (' . $room['room_name'] . ') on ' . date('M j, Y', strtotime($v['date'])) . ' at ' . bk_label($v['start_min']) . '. Waiting for confirmation.',
+                $name . ' booked ' . $v['service']['service_name'] . ' (' . $room['room_name'] . ') on ' . date('M j, Y', strtotime($v['date'])) . ' at ' . bk_label($v['start_min']) . '. Waiting for confirmation.' . ($needed > 1 ? ' ' . $needed . ' therapists required (one per guest), waiting for assignment.' : ''),
                 date('Y-m-d H:i:s'),
             ]);
 
@@ -244,6 +312,7 @@ function cu_pick_room_and_book(PDO $pdo, int $customerId, array $in, array $heal
                 'end'      => $v['end'],
                 'total'    => $total,
                 'discount' => $discount,
+                'therapists_required' => $needed,
             ];
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();

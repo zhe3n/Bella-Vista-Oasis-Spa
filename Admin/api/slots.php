@@ -1,41 +1,87 @@
 <?php
 declare(strict_types=1);
-
-require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/customer-session.php';
 require_once __DIR__ . '/../includes/dashboard-data.php';
-require_once __DIR__ . '/../includes/availability-data.php';
+require_once __DIR__ . '/../includes/booking-bridge.php';
 
-api_guard();
-
-function sl_out(array $res, int $code = 200): never
-{
-    http_response_code($code);
-    echo json_encode($res, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') cu_redirect('/dashboard.php');
+if (!cu_logged_in()) {
+    cu_flash('error', 'Please sign in to manage your reservations.');
+    cu_redirect('/login.php');
 }
+function ap_done(bool $ok, string $msg): never
+{
+    cu_flash($ok ? 'success' : 'error', $msg);
+    cu_redirect('/dashboard.php');
+}
+if (!csrf_verify()) ap_done(false, 'Your session expired. Please try again.');
 
+$cid = (int)$_SESSION['customer_id'];
+$id = (int)($_POST['appointment_id'] ?? 0);
+$action = (string)($_POST['action'] ?? '');
+if (!in_array($action, ['cancel', 'reschedule'], true) || $id < 1) ap_done(false, 'That request could not be processed.');
+if (cu_rate_count('appt', (string)$cid, 60) >= 10) ap_done(false, 'Too many requests. Please try again later.');
+cu_rate_hit('appt', (string)$cid);
+
+$pdo = db();
 try {
-    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-        sl_out(['ok' => false, 'error' => 'Method not allowed.'], 405);
+    $pdo->beginTransaction();
+    $a = cd_find($pdo, $id, $cid, true);
+    if (!$a) {
+        $pdo->rollBack();
+        ap_done(false, 'That reservation could not be found on your account.');
+    }
+    if (!cd_can_manage($a)) {
+        $pdo->rollBack();
+        ap_done(false, 'This reservation can no longer be changed online. Please contact the concierge.');
     }
 
-    $date = trim((string)($_GET['date'] ?? ''));
-    if (!av_valid_date($date)) {
-        sl_out(['ok' => false, 'error' => 'Select a valid date.'], 422);
+    if ($action === 'cancel') {
+        $pol = bk_cancel_policy($pdo, $a);
+        $pdo->prepare('UPDATE appointments SET appointment_status = ?, cancelled_at = ?, cancellation_forfeited = ? WHERE id = ?')
+            ->execute(['cancelled', now(), $pol['late'] ? 1 : 0, $id]);
+        if ($pol['refund']) {
+            $pdo->prepare("UPDATE appointments SET payment_status = 'refunded' WHERE id = ?")->execute([$id]);
+            $pdo->prepare("UPDATE payments SET payment_status = 'refunded' WHERE appointment_id = ? AND payment_status = 'paid'")->execute([$id]);
+        }
+        $pdo->commit();
+        ap_done(true, 'Reservation ' . cd_code($id) . ' cancelled. ' . $pol['message']);
     }
 
-    $serviceId = (int)($_GET['service_id'] ?? 0);
-    if ($serviceId < 1) {
-        sl_out(['ok' => false, 'error' => 'Select a service first.'], 422);
+    $date = (string)($_POST['date'] ?? '');
+    $start = (string)($_POST['start'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $start)) {
+        $pdo->rollBack();
+        ap_done(false, 'Please choose a new date and time.');
     }
-
-    $roomId    = max(0, (int)($_GET['room_id'] ?? 0));
-    $excludeId = max(0, (int)($_GET['exclude_id'] ?? 0));
-
-    sl_out(['ok' => true] + av_slots(db(), $date, $serviceId, $roomId, $excludeId));
-} catch (InvalidArgumentException $e) {
-    sl_out(['ok' => false, 'error' => $e->getMessage()], 422);
+    $v = bk_validate($pdo, [
+        'service_id' => $a['service_id'], 'room_id' => $a['room_id'], 'therapist_id' => $a['therapist_id'] ?? 0,
+        'date' => $date, 'start' => substr($start, 0, 5), 'guests' => $a['guest_count'],
+    ], $id, true, true);
+    if (!$v['ok']) {
+        $pdo->rollBack();
+        ap_done(false, $v['error']);
+    }
+    /* The new time must still have the therapists this booking needs and has not yet had assigned. */
+    if (tg_ready($pdo)) {
+        $tgq = $pdo->prepare('SELECT therapists_required FROM appointments WHERE id = ?');
+        $tgq->execute([$id]);
+        $tgNeed = tg_required_for($pdo, $tgq->fetchColumn(), (int)$a['service_id'], max(1, (int)$a['guest_count']));
+        $tgOpen = $tgNeed - count(tg_assigned($pdo, $id));
+        if ($tgOpen > 0) {
+            $cap = tg_capacity(tg_context($pdo, (string)$v['date'], $id), (int)$v['start_min'], (int)$v['end_min'], (string)$a['service_name']);
+            if ($cap['spare'] < $tgOpen) {
+                $pdo->rollBack();
+                ap_done(false, 'Not enough therapists are free at that time (' . $tgNeed . ' required). Please choose another time.');
+            }
+        }
+    }
+    $pol = bk_resched_policy($pdo, $a);
+    $pdo->prepare('UPDATE appointments SET appointment_date = ?, start_time = ?, end_time = ? WHERE id = ?')->execute([$v['date'], $v['start'], $v['end'], $id]);
+    if ($pol['forfeit']) $pdo->prepare('UPDATE appointments SET cancellation_forfeited = 1 WHERE id = ?')->execute([$id]);
+    $pdo->commit();
+    ap_done(true, 'Reservation ' . cd_code($id) . ' moved to ' . cd_date($v['date']) . ' at ' . cd_time($v['start']) . '.' . ($pol['forfeit'] ? ' The downpayment is forfeited because of the late reschedule.' : ''));
 } catch (Throwable $e) {
-    error_log('[BVO slots] ' . $e->getMessage());
-    sl_out(['ok' => false, 'error' => 'Unable to load time slots right now.'], 500);
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    ap_done(false, 'We could not update your reservation right now. Please contact the concierge.');
 }

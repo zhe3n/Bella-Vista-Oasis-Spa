@@ -21,5 +21,6 @@ if (cu_rate_count('redeem', (string)$cid, 60) >= 15) {
 cu_rate_hit('redeem', (string)$cid);
 
 $result = cl_redeem(db(), $cid, (int)($_POST['reward_id'] ?? 0), (string)($_POST['request_token'] ?? ''));
+if ($result['ok']) $_SESSION['cu_voucher'] = $result['reference'];
 cu_flash($result['ok'] ? 'success' : 'error', $result['ok'] ? $result['message'] : $result['error']);
-cu_redirect('/loyalty-rewards.php#' . ($result['ok'] ? 'history' : 'rewards'));
+cu_redirect('/loyalty-rewards.php#' . ($result['ok'] ? 'vouchers' : 'rewards'));

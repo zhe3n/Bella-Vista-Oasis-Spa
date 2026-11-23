@@ -6,6 +6,8 @@
   var items = [].slice.call(document.querySelectorAll('#bkSteps li'));
   var bar = document.getElementById('bkProgress');
   var current = 1;
+  var labels = ['Continue to Service Selection', 'Continue to Scheduling', 'Continue to Declaration', 'Continue to Payment'];
+  var cta = document.getElementById('bkConfirm');
   var reached = 1;
 
   function msg(step, text) {
@@ -22,6 +24,7 @@
       var b = li.querySelector('button');
       if (b) b.setAttribute('aria-current', n === current ? 'step' : 'false');
     });
+    if (cta && !cta.disabled) cta.textContent = labels[current - 1];
     if (bar) bar.style.width = (current / items.length * 100) + '%';
     var first = document.querySelector('section[data-step="' + current + '"] .bk-card, section[data-step="' + current + '"]');
     if (first && first.scrollIntoView && window.scrollY > 260) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -50,6 +53,9 @@
     var next = e.target.closest('[data-next]');
     var prev = e.target.closest('[data-prev]');
     var go = e.target.closest('[data-go]');
+    var sub = e.target.closest('[data-submit]');
+    if (e.target.closest('#bkConfirm')) { if (current < 4) BV.steps.go(current + 1); else document.getElementById('bookingForm').requestSubmit(); return; }
+    if (sub) { document.getElementById('bookingForm').requestSubmit(); return; }
     if (next) { BV.steps.go(current + 1); }
     else if (prev) { BV.steps.go(current - 1); }
     else if (go) { BV.steps.go(+go.getAttribute('data-go')); }

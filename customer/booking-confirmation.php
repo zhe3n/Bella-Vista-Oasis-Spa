@@ -12,7 +12,7 @@ cu_booking_ready($pdo);
 /* Only the owner of the appointment can open its confirmation. Everything below is read from this one record. */
 $st = $pdo->prepare(
     'SELECT a.id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status, a.payment_choice, a.total_amount, a.guest_count,
-            a.extra_person_fee, a.membership_discount, s.service_name, r.room_name, t.full_name AS therapist, c.full_name AS customer,
+            a.extra_person_fee, a.membership_discount, a.service_id, a.therapists_required, s.service_name, r.room_name, t.full_name AS therapist, c.full_name AS customer,
             (SELECT MAX(k.checked_in_at) FROM appointment_checkins k WHERE k.appointment_id = a.id AND k.checkin_status = \'checked_in\') AS checked_in_at
      FROM appointments a
      JOIN services s ON s.id = a.service_id
@@ -44,6 +44,17 @@ function bkc_icon(string $kind): string
     };
     return '<svg class="bkc-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $p . '</svg>';
 }
+
+/* Therapists required (from the booking) versus therapists actually assigned by Admin: two different numbers. */
+$tgNeed  = tg_required_for($pdo, $a['therapists_required'] ?? null, (int)$a['service_id'], max(1, (int)$a['guest_count']));
+$tgNames = [];
+foreach ((tg_assigned_many($pdo, [(int)$a['id']])[(int)$a['id']] ?? []) as $x) {
+    $tgNames[] = (string)$x['name'];
+}
+$tgHave  = count($tgNames);
+$wv = $pdo->prepare('SELECT waiver_version, accepted_at FROM appointment_waivers WHERE appointment_id = ? ORDER BY id DESC LIMIT 1');
+$wv->execute([(int)$a['id']]);
+$waiver = $wv->fetch() ?: null;
 
 $ref     = qrp_ref((int)$a['id']);
 $apptSt  = (string)$a['appointment_status'];
@@ -153,7 +164,7 @@ $pass = null;
 $matrix = null;
 try {
     $pass = qrp_pass($pdo, $a);
-    if ($pass['state'] === 'active') {
+    if ($pass['state'] === 'active' && $apptSt === 'confirmed') {
         $matrix = qrp_matrix((string)$pass['payload']);
     }
 } catch (Throwable $e) {
@@ -164,13 +175,31 @@ $win = qrp_window($pdo, $a);
 $arrive = (int)$win['arrive'];
 $sessionAhead = in_array($apptSt, ['pending', 'confirmed'], true) && $win['start'] > qr_now();
 
+/* "What this means" copy for each status. Display only: it reads the statuses computed above and changes nothing. */
+$apptMeaning = [
+    'pending'   => 'Awaiting Confirmation means the spa has received your request but has not approved it yet. Your chosen time is held while we review it. You do not need to do anything, and your QR pass stays locked until the status changes to Confirmed.',
+    'confirmed' => 'Confirmed means the spa has approved this reservation. Your QR pass unlocks for check-in once it is eligible.',
+    'cancelled' => 'A cancelled reservation no longer holds a time slot.',
+    'completed' => 'This session is finished. Your record stays in your dashboard.',
+    'no_show'   => 'This reservation was closed because the session was not attended.',
+][$apptSt] ?? '';
+$payMeaning = [
+    'pending'  => 'Pending Verification means you submitted a payment and the spa has not checked it yet. It is not counted as paid until it is approved. This is separate from confirming your appointment.',
+    'open'     => 'No payment has been submitted. Your reservation is not marked as paid.',
+    'spa'      => 'Pay at Spa means no online payment is needed. The front desk records your cash payment when you visit.',
+    'rejected' => 'A rejected payment was not counted. Nothing has been charged to your reservation, so please send corrected proof.',
+    'partial'  => 'Approved means the spa verified your payment and counted it. A balance remains.',
+    'settled'  => 'Approved means the spa verified your payment and counted it. Nothing more is due.',
+][$state] ?? '';
+$submittedAmt = ($state === 'pending' && $row) ? $pendingAmt : 0.0;
+
 $pageTitle = match ($apptSt) {
     'confirmed' => 'Booking Confirmed',
     'pending'   => 'Booking Request Received',
     default     => 'Booking Details',
 };
 $activeNav = 'book';
-$pageStyles = ['booking.css', 'booking-responsive.css', 'booking-confirmation.css'];
+$pageStyles = ['booking.css', 'booking-responsive.css', 'booking-confirmation.css', 'booking-refine.css'];
 $pageScripts = [];
 require __DIR__ . '/includes/header.php';
 ?>
@@ -179,7 +208,13 @@ require __DIR__ . '/includes/header.php';
         <div class="bk-check bkc-check is-<?= e($headTone) ?>" aria-hidden="true"><?= bkc_icon($headTone) ?></div>
         <p class="bk-eyebrow"><span><?= e($headEyebrow) ?></span></p>
         <h1 class="bk-title"><?= e($headTitle) ?></h1>
-        <span class="bk-ref"><?= e($ref) ?></span>
+        <div class="bkc-refbox"><small>Booking Reference</small><span class="bk-ref"><?= e($ref) ?></span></div>
+        <ul class="bkc-chips" aria-label="Reservation at a glance">
+            <li><?= e($a['service_name']) ?></li>
+            <li><?= e(date('D, M j, Y', strtotime((string)$a['appointment_date']))) ?></li>
+            <li><?= e(date('g:i A', strtotime((string)$a['start_time']))) ?></li>
+            <li><?= (int)$a['guest_count'] ?> <?= (int)$a['guest_count'] === 1 ? 'guest' : 'guests' ?></li>
+        </ul>
         <?php if ($headLead !== ''): ?><p class="bk-lead bkc-lead"><?= e($headLead) ?></p><?php endif; ?>
     </header>
 
@@ -188,26 +223,42 @@ require __DIR__ . '/includes/header.php';
             <p class="bk-label-sm" id="bkcApptLbl">Appointment Status</p>
             <p class="bkc-stat-main"><span class="bkc-pill is-<?= e($apptTone) ?>"><?= bkc_icon($apptTone) ?><?= e($apptLabel) ?></span></p>
             <p class="bkc-stat-text"><?= e($apptText) ?></p>
+            <?php if ($apptMeaning !== ''): ?><p class="bkc-mean"><b>What this means</b><?= e($apptMeaning) ?></p><?php endif; ?>
         </article>
         <article class="bkc-stat is-<?= e($payTone) ?>" aria-labelledby="bkcPayLbl">
             <p class="bk-label-sm" id="bkcPayLbl">Payment Status</p>
             <p class="bkc-stat-main"><span class="bkc-pill is-<?= e($payTone) ?>"><?= bkc_icon($payTone) ?><?= e($payLabel) ?></span></p>
             <p class="bkc-stat-text"><?= e($payText) ?></p>
+            <?php if ($payMeaning !== ''): ?><p class="bkc-mean"><b>What this means</b><?= e($payMeaning) ?></p><?php endif; ?>
         </article>
     </section>
 
     <div class="bkc-layout">
         <div class="bkc-col">
             <section class="bk-card bkc-card" aria-labelledby="bkcResTitle">
-                <p class="bk-label-sm">Reservation</p>
+                <p class="bk-label-sm">Reservation Details</p>
                 <h2 class="bk-h2" id="bkcResTitle"><?= e($a['service_name']) ?></h2>
+                <?php $ts = strtotime((string)$a['appointment_date']); ?>
+                <div class="bkc-when">
+                    <div class="bkc-date" aria-hidden="true"><b><?= e(date('j', $ts)) ?></b><span><?= e(date('M', $ts)) ?></span></div>
+                    <div class="bkc-when-text">
+                        <strong><?= e(date('l, F j, Y', $ts)) ?></strong>
+                        <span><?= e(date('g:i A', strtotime((string)$a['start_time']))) ?> – <?= e(date('g:i A', strtotime((string)$a['end_time']))) ?></span>
+                    </div>
+                </div>
                 <dl class="bk-dl">
                     <div><dt>Guest</dt><dd><?= e($a['customer']) ?></dd></div>
-                    <div><dt>Date</dt><dd><?= e(date('D, M j, Y', strtotime((string)$a['appointment_date']))) ?></dd></div>
-                    <div><dt>Time</dt><dd><?= e(date('g:i A', strtotime((string)$a['start_time']))) ?> – <?= e(date('g:i A', strtotime((string)$a['end_time']))) ?></dd></div>
                     <div><dt>Chamber</dt><dd><?= e((string)($a['room_name'] ?? 'To be assigned')) ?></dd></div>
-                    <div><dt>Master Practitioner</dt><dd><?= e((string)($a['therapist'] ?? 'Any Master Therapist')) ?></dd></div>
-                    <div><dt>Guests</dt><dd><?= (int)$a['guest_count'] ?></dd></div>
+                    <div><dt>Number of guests</dt><dd><?= (int)$a['guest_count'] ?></dd></div>
+                </dl>
+                <h3 class="bkc-sub">Therapists</h3>
+                <dl class="bk-dl">
+                    <div><dt>Therapists required</dt><dd><?= $tgNeed ?><?= $tgNeed > 1 ? ' (one per guest)' : '' ?></dd></div>
+                    <div><dt>Assigned by Admin</dt><dd><?= $tgHave > 0 ? e($tgHave . ' of ' . $tgNeed . ' · ' . implode(', ', $tgNames)) : 'Not yet assigned · 0 of ' . $tgNeed ?></dd></div>
+                </dl>
+                <h3 class="bkc-sub">Health Waiver</h3>
+                <dl class="bk-dl">
+                    <div><dt>Waiver</dt><dd><?= $waiver ? 'Accepted · v' . e((string)$waiver['waiver_version']) . ' · ' . e(date('M j, Y g:i A', strtotime((string)$waiver['accepted_at']))) : 'Not on record' ?></dd></div>
                 </dl>
                 <?php if ($sessionAhead): ?>
                 <p class="bk-fine bkc-fine">Please arrive <?= $arrive ?> minutes early, by <b><?= e($win['by']->format('g:i A')) ?></b>.<?= $apptSt === 'pending' ? ' The spa will confirm your booking shortly.' : '' ?></p>
@@ -222,21 +273,32 @@ require __DIR__ . '/includes/header.php';
                     <?php if ((float)$a['extra_person_fee'] > 0): ?><div><dt>Includes extra guest charge</dt><dd><?= e(bkc_money((float)$a['extra_person_fee'])) ?></dd></div><?php endif; ?>
                     <?php if ((float)$a['membership_discount'] > 0): ?><div><dt>Member discount applied</dt><dd>−<?= e(bkc_money((float)$a['membership_discount'])) ?></dd></div><?php endif; ?>
                     <div><dt>Payment option</dt><dd><?= e($optionLabel) ?></dd></div>
-                    <?php if ($received > 0): ?><div><dt>Paid so far</dt><dd><?= e(bkc_money($received)) ?></dd></div><?php endif; ?>
                     <div class="is-key"><dt>Amount due now</dt><dd><?= $dueNow === null ? '<span class="bkc-na">' . e($notSet) . '</span>' : e(bkc_money($dueNow)) ?></dd></div>
                     <div><dt>Remaining balance<?= $remNote !== '' ? '<small>' . e($remNote) . '</small>' : '' ?></dt><dd><?= $remaining === null ? '<span class="bkc-na">' . e($notSet) . '</span>' : e(bkc_money($remaining)) ?></dd></div>
                     <div><dt>Payment status</dt><dd><span class="bkc-pill is-<?= e($payTone) ?> is-sm"><?= e($payLabel) ?></span></dd></div>
                 </dl>
+                <div class="bkc-ledger" aria-label="Submitted and approved payments">
+                    <div class="bkc-ledger-item is-submitted">
+                        <small>Submitted · awaiting verification</small>
+                        <b><?= e(bkc_money($submittedAmt)) ?></b>
+                        <span>Not counted as paid yet</span>
+                    </div>
+                    <div class="bkc-ledger-item is-approved">
+                        <small>Approved · counted as paid</small>
+                        <b><?= e(bkc_money($received)) ?></b>
+                        <span>Verified by the spa</span>
+                    </div>
+                </div>
                 <?php if ($state === 'pending' && $row): ?>
                 <p class="bk-note bkc-note">Submitted: <?= e(bkc_money($pendingAmt)) ?> via <?= e((string)$row['payment_method']) ?> (ref <?= e((string)$row['external_reference']) ?>).</p>
                 <?php endif; ?>
                 <?php if ($canPay): ?>
                 <div class="bkc-pay">
-                    <a class="bk-btn bk-btn-primary bkc-pay-btn" href="<?= e(cu_url('/payment.php?id=' . (int)$a['id'])) ?>">Proceed to Payment</a>
+                    <a class="bk-btn bk-btn-primary bkc-pay-btn" href="<?= e(cu_url('/payment.php?id=' . (int)$a['id'])) ?>">Continue to Payment</a>
                     <p class="bk-fine"><?= e($payHint) ?></p>
                 </div>
                 <?php elseif ($pvOn && in_array($state, ['pending', 'settled'], true)): ?>
-                <div class="bkc-pay"><a class="bk-btn bk-btn-line bkc-pay-btn" href="<?= e(cu_url('/payments.php')) ?>">View My Payments</a></div>
+                <div class="bkc-pay"><a class="bk-btn bk-btn-line bkc-pay-btn" href="<?= e(cu_url('/payments.php')) ?>">View Payment History</a></div>
                 <?php endif; ?>
             </section>
         </div>
@@ -244,7 +306,8 @@ require __DIR__ . '/includes/header.php';
         <aside class="bk-card bkc-card bkc-qr" aria-labelledby="bkcQrTitle">
             <p class="bk-label-sm">Check-In Pass</p>
             <h2 class="bk-h2" id="bkcQrTitle">QR Pass</h2>
-            <?php if ($pass['state'] === 'active' && $matrix): ?>
+            <?php if ($pass['state'] === 'active' && $matrix && $apptSt === 'confirmed'): ?><p class="bkc-ready"><?= bkc_icon('ok') ?>Ready for check-in</p><?php endif; ?>
+            <?php if ($pass['state'] === 'active' && $matrix && $apptSt === 'confirmed'): ?>
                 <div class="bkc-qr-frame"><?= qrp_svg($matrix, 'QR code for reservation ' . $ref) ?></div>
                 <p class="bkc-qr-ref"><?= e($ref) ?></p>
                 <p class="bk-hint">Valid until <?= e((string)$pass['expires_label']) ?></p>
@@ -257,17 +320,25 @@ require __DIR__ . '/includes/header.php';
             <p class="bkc-qr-sec">This code belongs to <?= e($ref) ?> only. Our reception system checks it on the server when it is scanned, and it works for one check-in.</p>
             <?php else: ?>
                 <div class="bkc-qr-off" data-state="<?= e((string)$pass['state']) ?>">
-                    <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
-                    <p><?= e((string)($pass['message'] ?? 'Your QR pass is not available yet.')) ?></p>
+                    <span class="bkc-lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></span>
+                    <p class="bkc-lock-title"><?= $apptSt === 'pending' ? 'QR Pass Locked' : 'QR Pass Not Available' ?></p>
+                    <p><?= $apptSt === 'pending' ? 'Your QR pass will appear here once the spa confirms your booking.' : e((string)($pass['message'] ?? 'Your QR pass is not available yet.')) ?></p>
+                    <?php if (in_array($apptSt, ['pending', 'confirmed'], true)): ?>
+                    <ol class="bkc-steps">
+                        <li class="<?= $apptSt === 'confirmed' ? 'is-done' : 'is-now' ?>"><span>1</span>Spa confirms your appointment</li>
+                        <li class="<?= $apptSt === 'confirmed' ? 'is-now' : '' ?>"><span>2</span>QR pass unlocks when check-in is eligible</li>
+                        <li><span>3</span>Show it at the front desk</li>
+                    </ol>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
         </aside>
     </div>
 
     <div class="bk-done-actions">
-        <a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/dashboard.php')) ?>">Go to My Sanctuary</a>
-        <a class="bk-btn bk-btn-line" href="<?= e(cu_url('/qr-checkin.php?id=' . (int)$a['id'])) ?>">QR Check-In</a>
-        <a class="bk-btn bk-btn-line" href="<?= e(cu_url('/book-appointment.php')) ?>">Book Another</a>
+        <a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/dashboard.php')) ?>">Back to My Dashboard</a>
+        <a class="bk-btn bk-btn-line" href="<?= e(cu_url('/qr-checkin.php?id=' . (int)$a['id'])) ?>">Open QR Check-In Page</a>
+        <a class="bk-btn bk-btn-line" href="<?= e(cu_url('/book-appointment.php')) ?>">Book Another Treatment</a>
     </div>
 </main>
 <?php require __DIR__ . '/includes/footer.php';

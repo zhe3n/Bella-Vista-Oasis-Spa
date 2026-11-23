@@ -46,7 +46,7 @@ cu_clear_old();
 
 $pageTitle   = 'Payment';
 $activeNav   = 'payments';
-$pageStyles  = ['booking.css', 'booking-responsive.css', 'payment.css'];
+$pageStyles  = ['booking.css', 'booking-responsive.css', 'payment.css', 'booking-refine.css'];
 $pageScripts = ['payment.js'];
 $jsonFlags   = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
 require __DIR__ . '/includes/header.php';
@@ -59,6 +59,15 @@ require __DIR__ . '/includes/header.php';
         <h1 class="bk-title">Payment for <?= e($code) ?></h1>
         <p class="bk-lead"><?= e($a['service_name']) ?> &middot; <?= e(date('D, M j, Y', strtotime((string)$a['appointment_date']))) ?> at <?= e(date('g:i A', strtotime((string)$a['start_time']))) ?></p>
     </div>
+
+    <ol class="bk-steps bk-steps-5" aria-label="Booking progress">
+        <li class="done"><span class="bk-step-static"><span class="bk-dot">1</span><span class="bk-step-txt"><small>Step 01</small><b>Guest Identification</b></span></span></li>
+        <li class="done"><span class="bk-step-static"><span class="bk-dot">2</span><span class="bk-step-txt"><small>Step 02</small><b>Chamber &amp; Guests</b></span></span></li>
+        <li class="done"><span class="bk-step-static"><span class="bk-dot">3</span><span class="bk-step-txt"><small>Step 03</small><b>Slot Selection</b></span></span></li>
+        <li class="done"><span class="bk-step-static"><span class="bk-dot">4</span><span class="bk-step-txt"><small>Step 04</small><b>Declaration &amp; Waiver</b></span></span></li>
+        <li class="active"><span class="bk-step-static" aria-current="step"><span class="bk-dot">5</span><span class="bk-step-txt"><small>Step 05</small><b>Payment</b></span></span></li>
+        <span class="bk-progress" style="width:100%" aria-hidden="true"></span>
+    </ol>
 
 <?php if ($justSent && $row): ?>
     <section class="bk-card pv-done" role="status">
@@ -74,8 +83,8 @@ require __DIR__ . '/includes/header.php';
             <div><dt>Status</dt><dd><span class="pv-pill pending">Pending Verification</span></dd></div>
         </dl>
         <div class="bk-done-actions">
-            <a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/payments.php')) ?>">View My Payments</a>
-            <a class="bk-btn bk-btn-line" href="<?= e(cu_url('/dashboard.php')) ?>">Go to My Sanctuary</a>
+            <a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/booking-confirmation.php?id=' . $id)) ?>">View Booking &amp; QR Pass</a>
+            <a class="bk-btn bk-btn-line" href="<?= e(cu_url('/payments.php')) ?>">View My Payments</a>
         </div>
     </section>
 
@@ -83,9 +92,16 @@ require __DIR__ . '/includes/header.php';
     <section class="bk-card pv-done" role="status">
         <div class="bk-check" aria-hidden="true">&#10003;</div>
         <h2 class="bk-h2">You will pay at the spa</h2>
-        <p class="bk-lead">Please bring <strong><?= pv_money($total) ?></strong> in cash on the day of your visit. Your payment is <strong>not paid yet</strong>; our front desk records it when you pay. Your booking is confirmed by our team under the usual reservation rules.</p>
+        <p class="bk-lead">Please bring <strong><?= pv_money($total) ?></strong> in cash on the day of your visit. Your payment is <strong>not paid yet</strong>; it is only recorded as paid when the front desk receives your cash. Your booking is confirmed by our team under the usual reservation rules.</p>
+        <dl class="bk-dl pv-dl">
+            <div><dt>Reservation</dt><dd><?= e($code) ?></dd></div>
+            <div><dt>Option</dt><dd>Pay at Spa (Cash)</dd></div>
+            <div><dt>Amount due now</dt><dd><?= pv_money(0) ?></dd></div>
+            <div><dt>Remaining balance</dt><dd><?= pv_money($s['balance']) ?> (due at the spa)</dd></div>
+            <div><dt>Payment status</dt><dd><span class="pv-pill pending">Pay at Spa</span></dd></div>
+        </dl>
         <div class="bk-done-actions">
-            <a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/payments.php')) ?>">View My Payments</a>
+            <a class="bk-btn bk-btn-primary" href="<?= e(cu_url('/booking-confirmation.php?id=' . $id)) ?>">View Booking &amp; QR Pass</a>
             <a class="bk-btn bk-btn-line" href="<?= e(cu_url('/payment.php?id=' . $id)) ?>">Pay Online Instead</a>
         </div>
     </section>
@@ -136,7 +152,7 @@ require __DIR__ . '/includes/header.php';
         <div class="bk-layout">
             <div class="pv-steps">
                 <section class="bk-card">
-                    <p class="bk-label-sm">Step 1</p>
+                    <p class="bk-label-sm">Payment Option</p>
                     <h2 class="bk-h2"><?= $isBal ? 'Pay your remaining balance' : 'Choose how you want to pay' ?></h2>
                     <div class="pv-options pv-options-3" role="radiogroup" aria-label="Payment option">
                     <?php if ($isBal): ?>
@@ -185,7 +201,7 @@ require __DIR__ . '/includes/header.php';
                 </section>
 
                 <section class="bk-card" id="pvStep2" hidden>
-                    <p class="bk-label-sm">Step 2</p>
+                    <p class="bk-label-sm">Send Payment</p>
                     <h2 class="bk-h2">Send your payment</h2>
                     <div class="pv-methods" role="radiogroup" aria-label="Payment method">
                         <?php foreach ($channels as $name => $ch): ?>
@@ -209,7 +225,7 @@ require __DIR__ . '/includes/header.php';
                 </section>
 
                 <section class="bk-card" id="pvStep3" hidden>
-                    <p class="bk-label-sm">Step 3</p>
+                    <p class="bk-label-sm">Payment Proof</p>
                     <h2 class="bk-h2">Upload your payment proof</h2>
                     <div class="pv-fields">
                         <div class="bk-field"><label for="pvAmount">Amount paid (PHP)</label>
@@ -240,6 +256,7 @@ require __DIR__ . '/includes/header.php';
                 <p class="bk-fine">Amounts are calculated and checked by our server.</p>
             </aside>
         </div>
+        <p class="bk-note pv-later">Not ready to choose? You can <a href="<?= e(cu_url('/booking-confirmation.php?id=' . $id)) ?>">view your booking</a> now and pay later from My Payments.</p>
     </form>
 <?php endif; ?>
 </main>

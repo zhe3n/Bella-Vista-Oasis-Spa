@@ -178,7 +178,14 @@ function appt_fetch(PDO $pdo, array $f): array
     );
     $stmt->execute($params);
 
-    return ['rows' => $stmt->fetchAll(), 'total' => $total, 'page' => $page, 'pages' => $pages, 'per_page' => $per];
+    $rows = $stmt->fetchAll();
+    $assignMap = tg_assigned_many($pdo, array_map(static fn(array $x): int => (int)$x['id'], $rows));
+    foreach ($rows as &$row) {
+        $row['therapist_count'] = count($assignMap[(int)$row['id']] ?? []);
+    }
+    unset($row);
+
+    return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages, 'per_page' => $per];
 }
 
 function appt_stats(PDO $pdo, string $today): array
@@ -293,6 +300,8 @@ function appt_render_rows(array $rows, bool $filtered): string
             : ($paid > 0 ? 'Received ' . peso($paid) : 'Total ' . peso($r['total_amount']));
         $custName = (string)($r['customer_name'] ?? 'Unknown guest');
         $therapist = (string)($r['therapist_name'] ?? '—');
+        $tCount = (int)($r['therapist_count'] ?? 0);
+        $therapistShown = $tCount > 1 ? $therapist . ' +' . ($tCount - 1) : $therapist;
         ?>
         <tr data-id="<?= $id ?>">
             <td data-label="ID"><span class="appt-id">#<?= e(appt_code($id)) ?></span></td>
@@ -312,7 +321,7 @@ function appt_render_rows(array $rows, bool $filtered): string
             <td data-label="Therapist">
                 <div class="guest-cell">
                     <span class="avatar avatar-sm"><?= e(name_initials($therapist)) ?></span>
-                    <span class="cell-main"><?= e($therapist) ?></span>
+                    <span class="cell-main"><?= e($therapistShown) ?></span>
                 </div>
             </td>
             <td data-label="Room"><?= e((string)($r['room_name'] ?? '—')) ?></td>
@@ -375,6 +384,17 @@ function appt_detail(PDO $pdo, int $id): ?array
         return null;
     }
 
+    $tgSlots = tg_assigned_many($pdo, [$id])[$id] ?? [];
+    $tgStored = $pdo->prepare('SELECT therapists_required FROM appointments WHERE id = ?');
+    $tgStored->execute([$id]);
+    $tgReq   = tg_required_for($pdo, $tgStored->fetchColumn(), (int)$a['service_id'], max(1, (int)$a['guest_count']));
+    $tgNames = [];
+    $tgLines = [];
+    foreach ($tgSlots as $g => $x) {
+        $tgNames[] = $x['name'];
+        $tgLines[] = 'Guest ' . $g . ': ' . $x['name'];
+    }
+
     $stmt = $pdo->prepare('SELECT amount, payment_method, payment_status, payment_date FROM payments WHERE appointment_id = ? ORDER BY id ASC');
     $stmt->execute([$id]);
     $payments = [];
@@ -429,7 +449,9 @@ function appt_detail(PDO $pdo, int $id): ?array
         'duration'        => (int)$a['duration'],
         'guests'          => max(1, (int)$a['guest_count']),
         'therapist_id'    => (int)$a['therapist_id'],
-        'therapist_name'  => (string)($a['therapist_name'] ?? '—'),
+        'therapist_name'  => $tgReq > 1 && $tgNames ? implode(', ', $tgNames) : (string)($a['therapist_name'] ?? '—'),
+        'therapist_count' => $tgReq,
+        'therapist_sub'   => $tgReq > 1 ? count($tgSlots) . ' of ' . $tgReq . ' therapists assigned' . ($tgLines ? ' · ' . implode(' · ', $tgLines) : '') : '',
         'room_id'         => (int)$a['room_id'],
         'room_name'       => (string)($a['room_name'] ?? '—'),
         'date'            => (string)$a['appointment_date'],
@@ -461,6 +483,7 @@ function appt_detail(PDO $pdo, int $id): ?array
 
 function appt_save(PDO $pdo, array $in, ?int $id): array
 {
+    tg_ready($pdo);
     $fail = static fn(string $m): array => ['ok' => false, 'error' => $m];
 
     $customerId  = (int)($in['customer_id'] ?? 0);
@@ -591,6 +614,8 @@ function appt_save(PDO $pdo, array $in, ?int $id): array
             }
             $savedId = $id;
         }
+
+        tg_sync_single($pdo, $savedId, (int)($v['therapist_id'] ?? 0));
 
         if ($payStatus === 'paid') {
             $stmt = $pdo->prepare("SELECT COUNT(*) FROM payments WHERE appointment_id = ? AND payment_status = 'paid'");
