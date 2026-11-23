@@ -133,7 +133,7 @@ if (!empty($_SESSION['customer_id'])) {
     </div>
 </header>
 <?php if ($pvBanner): ?>
-<div class="pv-banner<?= $pvBanner[0] === 'info' ? ' info' : '' ?>" role="status"><?= e($pvBanner[1]) ?> <a href="<?= e($pvBanner[2]) ?>"><?= e($pvBanner[3]) ?></a></div>
+<div class="pv-banner<?= $pvBanner[0] === 'info' ? ' info' : '' ?>" role="status"><div class="pv-banner-in"><svg class="pv-banner-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.1"/></svg><span class="pv-banner-text"><?= e($pvBanner[1]) ?></span> <a class="pv-banner-link" href="<?= e($pvBanner[2]) ?>"><?= e($pvBanner[3]) ?><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div></div>
 <link rel="stylesheet" href="<?= e(cu_url('/assets/css/payment.css')) ?>?v=<?= e((string)@filemtime(__DIR__ . '/../assets/css/payment.css')) ?>">
 <?php endif; ?>
 

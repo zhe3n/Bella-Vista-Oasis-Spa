@@ -310,13 +310,24 @@
 .hs-a {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.3s ease;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.3s ease,
+    visibility 0s linear 0.3s;
 }
 .hs-item.open .hs-a {
   grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.3s ease,
+    visibility 0s;
 }
 .hs-a > div {
+  min-height: 0;
   overflow: hidden;
+}
+.hs-q {
+  -webkit-tap-highlight-color: transparent;
 }
 .hs-a p {
   margin: 0;

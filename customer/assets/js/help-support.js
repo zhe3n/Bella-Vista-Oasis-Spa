@@ -19,9 +19,12 @@
     });
   });
 
-  items.forEach(function (item) {
-    var btn = item.querySelector('.hs-q');
-    btn.addEventListener('click', function () {
+  var faq = document.querySelector('.hs-faq');
+  if (faq) {
+    faq.addEventListener('click', function (e) {
+      var btn = e.target.closest('.hs-q');
+      if (!btn || !faq.contains(btn)) return;
+      var item = btn.closest('.hs-item');
       var willOpen = !item.classList.contains('open');
       items.forEach(closeItem);
       if (willOpen) {
@@ -29,7 +32,7 @@
         btn.setAttribute('aria-expanded', 'true');
       }
     });
-  });
+  }
 
   document.querySelectorAll('[data-scroll]').forEach(function (a) {
     a.addEventListener('click', function (e) {

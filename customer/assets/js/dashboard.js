@@ -197,19 +197,69 @@
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) close(); });
 
+  /* Visit history: latest 5 by default, "View All Visits" reveals everything in pages of 10. Filters apply first. */
   var filters = document.querySelectorAll('.cd-filters button');
-  var rows = document.querySelectorAll('.cd-table tbody tr');
+  var rows = Array.prototype.slice.call(document.querySelectorAll('.cd-table tbody tr'));
   var none = document.querySelector('.cd-none');
+  var foot = document.querySelector('.cd-history-foot');
+  var viewAll = document.querySelector('[data-viewall]');
+  var pager = document.querySelector('.cd-pager');
+  var count = document.querySelector('.cd-count');
+  var RECENT = 5, PER_PAGE = 10;
+  var state = { filter: 'all', all: false, page: 1 };
+
+  function pagerBtn(label, page, opts) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    opts = opts || {};
+    if (opts.disabled) b.disabled = true;
+    if (opts.active) { b.classList.add('active'); b.setAttribute('aria-current', 'page'); }
+    if (opts.aria) b.setAttribute('aria-label', opts.aria);
+    if (opts.cls) b.className += (b.className ? ' ' : '') + opts.cls;
+    b.addEventListener('click', function () {
+      if (opts.recent) { state.all = false; state.page = 1; } else { state.page = page; }
+      render(true);
+    });
+    return b;
+  }
+
+  function render(scroll) {
+    var matches = rows.filter(function (r) { return state.filter === 'all' || r.getAttribute('data-status') === state.filter; });
+    var total = matches.length;
+    var pages = Math.max(1, Math.ceil(total / PER_PAGE));
+    if (state.page > pages) state.page = pages;
+    var start = 0, end = Math.min(total, RECENT);
+    if (state.all) { start = (state.page - 1) * PER_PAGE; end = Math.min(total, start + PER_PAGE); }
+    rows.forEach(function (r) { r.hidden = true; });
+    matches.forEach(function (r, i) { r.hidden = !(i >= start && i < end); });
+    if (none) none.hidden = total !== 0;
+    if (!foot) return;
+    foot.hidden = total <= RECENT;
+    viewAll.hidden = state.all;
+    pager.hidden = !state.all;
+    count.textContent = total > RECENT ? ('Showing ' + (start + 1) + '–' + end + ' of ' + total + ' visit' + (total === 1 ? '' : 's')) : '';
+    pager.innerHTML = '';
+    if (state.all) {
+      pager.appendChild(pagerBtn('‹ Prev', state.page - 1, { disabled: state.page === 1, aria: 'Previous page' }));
+      for (var p = 1; p <= pages; p++) pager.appendChild(pagerBtn(String(p), p, { active: p === state.page, aria: 'Page ' + p }));
+      pager.appendChild(pagerBtn('Next ›', state.page + 1, { disabled: state.page === pages, aria: 'Next page' }));
+      pager.appendChild(pagerBtn('Show Recent Only', 1, { recent: true, cls: 'cd-pager-recent' }));
+    }
+    if (scroll) {
+      var head = document.querySelector('.cd-history-head');
+      if (head) head.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   filters.forEach(function (b) {
     b.addEventListener('click', function () {
       filters.forEach(function (x) { x.classList.toggle('active', x === b); });
-      var f = b.getAttribute('data-filter'), shown = 0;
-      rows.forEach(function (r) {
-        var show = f === 'all' || r.getAttribute('data-status') === f;
-        r.hidden = !show;
-        if (show) shown++;
-      });
-      if (none) none.hidden = shown !== 0;
+      state.filter = b.getAttribute('data-filter');
+      state.page = 1;
+      render(false);
     });
   });
+  if (viewAll) viewAll.addEventListener('click', function () { state.all = true; state.page = 1; render(false); });
+  if (rows.length) render(false);
 })();

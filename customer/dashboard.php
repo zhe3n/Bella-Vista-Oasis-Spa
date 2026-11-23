@@ -95,11 +95,22 @@ require __DIR__ . '/includes/header.php';
         </div>
     </section>
 
-    <?php if ($next): $img = $wide[$next['room_code']] ?? 'facility-single-rooms.jpg'; ?>
+    <?php if ($next):
+        /* Image: room photo uploaded in Admin first, then the bundled treatment image (same one Services uses), then the hero photo. */
+        $apptImg = '';
+        if (function_exists('room_images_by_code')) {
+            try {
+                $uploadedRooms = room_images_by_code($pdo);
+                if (isset($uploadedRooms[$next['room_code']])) { $apptImg = (string)room_image_url((string)$uploadedRooms[$next['room_code']]); }
+            } catch (Throwable $ex) { $apptImg = ''; }
+        }
+        if ($apptImg === '') { $apptImg = cu_url('/assets/images/' . ($images[$next['room_code']] ?? 'hero-spa.jpg')); }
+        $apptFallback = cu_url('/assets/images/hero-spa.jpg');
+    ?>
     <section class="cd-section" id="appointment">
         <div class="lp-wrap">
             <article class="cd-card cd-feature">
-                <div class="cd-feature-img"><img src="<?= e(cu_url('/assets/images/' . $img)) ?>" alt="<?= e($next['service_name']) ?>"><span><?= e($next['service_name']) ?></span></div>
+                <div class="cd-feature-img"><img src="<?= e($apptImg) ?>" alt="<?= e($next['service_name']) ?>" onerror="this.onerror=null;this.src='<?= e($apptFallback) ?>'"><span><?= e($next['service_name']) ?></span></div>
                 <div class="cd-feature-body">
                     <div class="cd-next-head"><div><p class="lp-eyebrow pink">Featured Upcoming Appointment</p><h2 class="serif"><?= e($next['service_name']) ?></h2></div><span class="cd-status <?= e($nextView['statusKey']) ?>"><?= e($nextView['status']) ?></span></div>
                     <p class="cd-desc"><?= e($next['service_description']) ?></p>
@@ -153,6 +164,11 @@ require __DIR__ . '/includes/header.php';
                     </table>
                     <p class="cd-none" hidden>No visits match this filter.</p>
                 </div>
+                <div class="cd-history-foot" hidden>
+                    <p class="cd-count" aria-live="polite"></p>
+                    <button type="button" class="lp-btn lp-btn-purple" data-viewall>View All Visits</button>
+                    <nav class="cd-pager" aria-label="Visit history pages" hidden></nav>
+                </div>
                 <?php else: ?><p class="cd-empty">Your visit history will appear here after your first appointment.</p><?php endif; ?>
             </article>
         </div>
@@ -162,7 +178,7 @@ require __DIR__ . '/includes/header.php';
     <section class="cd-section" id="featured">
         <div class="lp-wrap">
             <article class="cd-card cd-reco">
-                <div class="cd-reco-img"><img src="<?= e(cu_url('/assets/images/' . ($images[$featured['room_code']] ?? 'hero-spa.jpg'))) ?>" alt="<?= e($featured['service_name']) ?>" loading="lazy"></div>
+                <div class="cd-reco-img"><img src="<?= e(cu_url('/assets/images/' . ($images[$featured['room_code']] ?? 'hero-spa.jpg'))) ?>" alt="<?= e($featured['service_name']) ?>" loading="lazy" onerror="this.onerror=null;this.src='<?= e(cu_url('/assets/images/hero-spa.jpg')) ?>'"></div>
                 <div class="cd-reco-body">
                     <span class="cd-badge">Featured Treatment</span>
                     <h2 class="serif"><?= e($featured['service_name']) ?></h2>

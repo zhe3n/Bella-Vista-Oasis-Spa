@@ -102,7 +102,7 @@ require __DIR__ . '/includes/header.php';
                 <h2 class="serif">Reservation Assistance</h2>
                 <p>Need help with your upcoming treatments, appointment changes, or booking concerns?</p>
                 <ul class="hs-list"><li>Booking assistance</li><li>Rescheduling</li><li>Cancellation guidance</li></ul>
-                <a class="lp-btn lp-btn-pink" href="<?= e(cu_url('/dashboard.php')) ?>">View My Reservations</a>
+                <a class="lp-btn lp-btn-pink" href="<?= e(cu_url('/dashboard.php#appointment')) ?>">View My Reservations</a>
             </article>
             <article class="hs-card">
                 <span class="i gold"><?= hs_icon('star') ?></span>

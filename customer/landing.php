@@ -34,6 +34,7 @@ try {
         LEFT JOIN appointments a
             ON a.service_id = s.id
             AND a.appointment_status NOT IN ('cancelled', 'no_show')
+        WHERE s.service_name IN ('Swedish Full Body Massage', 'Family Spa Relaxation Package', 'Couples Relaxation Massage')
         GROUP BY
             s.id,
             s.service_name,
@@ -43,11 +44,25 @@ try {
             s.price,
             s.base_capacity,
             s.max_capacity
-        ORDER BY bookings DESC, s.id ASC
-        LIMIT 6
+        ORDER BY FIELD(s.service_name, 'Swedish Full Body Massage', 'Family Spa Relaxation Package', 'Couples Relaxation Massage')
     ");
 
     $services = $serviceStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    /* If a featured treatment was renamed or removed, top up to 3 with the most booked others so the row stays full. */
+    if (count($services) < 3) {
+        $have = array_map('intval', array_column($services, 'id'));
+        $skip = $have ? implode(',', $have) : '0';
+        $more = $pdo->query("
+            SELECT s.id, s.service_name, s.room_code, s.description, s.duration, s.price, s.base_capacity, s.max_capacity, COUNT(a.id) AS bookings
+            FROM services s
+            LEFT JOIN appointments a ON a.service_id = s.id AND a.appointment_status NOT IN ('cancelled', 'no_show')
+            WHERE s.id NOT IN ($skip)
+            GROUP BY s.id, s.service_name, s.room_code, s.description, s.duration, s.price, s.base_capacity, s.max_capacity
+            ORDER BY bookings DESC, s.id ASC
+            LIMIT " . (3 - count($services)))->fetchAll(PDO::FETCH_ASSOC);
+        $services = array_merge($services, $more);
+    }
 
 } catch (Throwable $ex) {
     error_log('Landing-page services query failed: ' . $ex->getMessage());
@@ -293,7 +308,6 @@ require __DIR__ . '/includes/header.php';
                         <article class="lh-card" data-reveal>
                             <div class="lh-card-img">
                                 <img src="<?= e($imgUrl) ?>" alt="<?= e($s['service_name']) ?>" loading="lazy">
-                                <?php if ($i === 0 && (int)$s['bookings'] > 0): ?><span class="lh-rank">Most Booked</span><?php endif; ?>
                                 <span class="lh-price-tag"><?= cu_peso((float)$s['price']) ?></span>
                             </div>
                             <div class="lh-card-body">
@@ -313,7 +327,7 @@ require __DIR__ . '/includes/header.php';
                         </article>
                     <?php endforeach; ?>
                 </div>
-                <p class="lh-more"><a href="<?= e(cu_url('/services.php')) ?>">View the full treatment menu <?= lp_icon('arrow') ?></a></p>
+                <p class="lh-more"><a href="<?= e(cu_url('/services.php')) ?>">View All Services &amp; Rates <?= lp_icon('arrow') ?></a></p>
             <?php else: ?>
                 <p class="lh-empty">Our treatment menu is being updated. Please check back soon.</p>
             <?php endif; ?>
@@ -341,48 +355,45 @@ require __DIR__ . '/includes/header.php';
         <div class="lh-wrap">
             <header class="lh-head" data-reveal>
                 <p class="lh-eyebrow pink">Gallery</p>
-                <h2 class="serif">Spa Facilities &amp; Sanctuary Spaces</h2>
-                <p>Explore our carefully designed spaces for relaxation, comfort and complete rejuvenation.</p>
+                <h2 class="serif">Inside the Sanctuary</h2>
+                <p>Step inside our private rooms and calm interiors, designed for relaxation, comfort and complete rejuvenation.</p>
             </header>
 
             <?php
-            $tiles = [];
-            foreach ($facilities as $f) {
-                $tiles[] = [
-                    'img'  => isset($typeImages[$f['room_type']]) ? (string)room_image_url($typeImages[$f['room_type']]) : facility_image((string)$f['room_type']),
-                    'tag'  => (int)$f['total'] . ((int)$f['total'] === 1 ? ' room' : ' rooms'),
-                    'name' => (string)$f['room_type'],
-                    'text' => (string)$f['description'],
-                ];
-            }
-            $extras = [
-                ['wellness-collage-1.png', 'Restorative Rituals', 'Unhurried sessions paced around you.'],
-                ['wellness-collage-2.png', 'Aromas &amp; Botanicals', 'Candles, frangipani and herbal compress.'],
-                ['organic-ritual-oils.jpg', 'Organic Ritual Oils', 'Soothing oils to deepen relaxation.'],
+            /* Photo uploaded in Admin Room Management for a matching room type first, then bundled images that exist, then the hero photo. */
+            $upload = function (string $pattern) use ($typeImages): ?string {
+                foreach ($typeImages as $type => $file) {
+                    if (preg_match($pattern, (string)$type)) return (string)room_image_url($file);
+                }
+                return null;
+            };
+            $tiles = [
+                ['name' => 'Reception & Welcome Area', 'text' => 'A warm, calm welcome from the moment you arrive.',
+                 'img' => lp_img('dashboard-banner.jpg', 'hero-spa.jpg')],
+                ['name' => 'Single Treatment Room', 'text' => 'Private, quiet rooms for one-on-one care.',
+                 'img' => $upload('/single/i') ?? lp_img('facility-single-rooms.jpg', 'single-dual-chambers.jpg')],
+                ['name' => 'Couples Suite', 'text' => 'A shared suite for two, made for unhurried time together.',
+                 'img' => $upload('/couple/i') ?? lp_img('facility-couples-suites.jpg', 'private-couples-suites.jpg')],
+                ['name' => 'Family Spa Lounge', 'text' => 'Spacious comfort for family and barkada sessions.',
+                 'img' => $upload('/family|barkada|lounge/i') ?? lp_img('facility-family-lounge.jpg', 'wellness-collage-2.png')],
+                ['name' => 'Foot Reflexology Room', 'text' => 'A relaxed setting for focused foot therapy.',
+                 'img' => $upload('/reflex|foot/i') ?? lp_img('spa-background.jpg', 'hero-spa.jpg')],
+                ['name' => 'Wellness Details', 'text' => 'Soothing oils, botanicals and fresh linens in every room.',
+                 'img' => lp_img('organic-ritual-oils.jpg', 'wellness-collage-1.png')],
             ];
-            foreach ($extras as $x) {
-                if (count($tiles) >= LANDING_SPACES_LIMIT) break;
-                $tiles[] = ['img' => lp_img($x[0]), 'tag' => '', 'name' => html_entity_decode($x[1]), 'text' => $x[2]];
-            }
+            $galleryFallback = cu_url('/assets/images/hero-spa.jpg');
             ?>
-            <?php if ($tiles): ?>
-                <div class="lh-gallery">
-                    <?php
-                    // Keep every row full: 3 columns, widen tiles only when the count needs it.
-                    $nt = count($tiles);
-                    $wide = $nt % 3 === 2 ? [0] : ($nt % 3 === 1 && $nt > 1 ? [0, $nt - 1] : []);
-                    foreach ($tiles as $i => $t): ?>
-                        <figure class="lh-g<?= in_array($i, $wide, true) ? ' wide' : '' ?>" data-reveal>
-                            <img src="<?= e($t['img']) ?>" alt="<?= e($t['name']) ?>" loading="lazy">
-                            <figcaption>
-                                <?php if ($t['tag'] !== ''): ?><span class="tag"><?= e($t['tag']) ?></span><?php endif; ?>
-                                <h3 class="serif"><?= e($t['name']) ?></h3>
-                                <p><?= e($t['text']) ?></p>
-                            </figcaption>
-                        </figure>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
+            <div class="lh-gallery lh-gallery-inside">
+                <?php foreach ($tiles as $t): ?>
+                    <figure class="lh-g" data-reveal>
+                        <img src="<?= e($t['img']) ?>" alt="<?= e($t['name']) ?>" loading="lazy" onerror="this.onerror=null;this.src='<?= e($galleryFallback) ?>'">
+                        <figcaption>
+                            <h3 class="serif"><?= e($t['name']) ?></h3>
+                            <p><?= e($t['text']) ?></p>
+                        </figcaption>
+                    </figure>
+                <?php endforeach; ?>
+            </div>
         </div>
     </section>
 
@@ -464,4 +475,4 @@ require __DIR__ . '/includes/header.php';
 
 </main>
 
-<?php require __DIR__ . '/includes/footer.php'; ?>  
+<?php require __DIR__ . '/includes/footer.php'; ?>

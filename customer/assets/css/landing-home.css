@@ -594,6 +594,35 @@
 .lh-g:hover img {
   transform: scale(1.08);
 }
+/* Inside the Sanctuary: fixed 3-column grid, equal tiles, titles always readable */
+.lh-gallery-inside {
+  grid-auto-rows: 280px;
+  gap: 22px;
+}
+.lh-gallery-inside .lh-g {
+  box-shadow: 0 14px 34px rgba(152, 107, 194, 0.14);
+}
+.lh-gallery-inside .lh-g img {
+  display: block;
+}
+.lh-gallery-inside .lh-g::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    0deg,
+    rgba(38, 18, 52, 0.28),
+    rgba(38, 18, 52, 0) 55%
+  );
+}
+.lh-gallery-inside .lh-g figcaption {
+  z-index: 2;
+}
+.lh-gallery-inside .lh-g h3 {
+  text-shadow: 0 1px 8px rgba(38, 18, 52, 0.45);
+}
 .lh-g figcaption {
   position: absolute;
   inset: auto 0 0 0;
