@@ -1140,3 +1140,32 @@
         refreshAll(false);
     }, POLL_MS);
 }());
+
+/* Booking Ref copy button (qr-checkin.php #qpCopy) */
+(function () {
+    'use strict';
+    var b = document.getElementById('qpCopy');
+    if (!b) { return; }
+    var ref = b.getAttribute('data-ref') || '';
+    var original = b.innerHTML;
+    function done(ok) {
+        b.innerHTML = ok ? 'Booking Ref copied &#10003;' : 'Press Ctrl+C to copy: <b></b>';
+        if (!ok) { b.querySelector('b').textContent = ref; }
+        setTimeout(function () { b.innerHTML = original; }, 1800);
+    }
+    function fallback() {
+        var t = document.createElement('textarea');
+        t.value = ref; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(t);
+        done(ok);
+    }
+    b.addEventListener('click', function () {
+        if (!ref) { return; }
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(ref).then(function () { done(true); }, fallback);
+        } else { fallback(); }
+    });
+})();
