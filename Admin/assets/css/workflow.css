@@ -52,3 +52,25 @@
 }
 .wf-banner.wf-danger { background: var(--wf-danger-soft); border-left-color: var(--wf-danger); color: var(--wf-danger); }
 .wf-banner span { font-size: 13px; }
+.wf-chip.wf-as-recommended { background: var(--wf-gold-soft); color: #7a5a0f; border-color: var(--wf-gold); }
+.wf-assign.wf-as-recommended { color: #7a5a0f; }
+/* Smart therapist assignment modal */
+.sa-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.sa-stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.sa-stat { min-width: 84px; padding: 8px 12px; border-radius: 12px; background: var(--wf-lavender); border: 1px solid #d9c6e8; text-align: center; }
+.sa-stat strong { display: block; font-size: 20px; color: var(--wf-plum); line-height: 1.1; }
+.sa-stat span { font-size: 11.5px; color: var(--wf-off); text-transform: uppercase; letter-spacing: .04em; }
+.sa-guest { display: block; padding: 10px 12px; margin: 8px 0; border-radius: 12px; border: 1px solid #e3d3ef; background: #fff; border-left: 4px solid var(--wf-gold); }
+.sa-guest-top { display: grid; grid-template-columns: 70px 1fr auto; gap: 10px; align-items: center; }
+.sa-guest-top label { font-weight: 700; color: var(--wf-plum); }
+.sa-why { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 0 80px; }
+.sa-reason { font-size: 12.5px; color: #5c4a69; }
+.sa-reason::before { content: "• "; color: var(--wf-pink); }
+.sa-bad { color: var(--wf-danger); font-weight: 600; }
+.sa-warn { margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: var(--wf-danger-soft); color: var(--wf-danger); font-size: 13px; }
+.sa-off { margin: 10px 0; font-size: 13px; }
+.sa-off summary { cursor: pointer; color: var(--wf-plum); font-weight: 600; }
+@media (max-width: 640px) {
+  .sa-guest-top { grid-template-columns: 1fr; }
+  .sa-why { margin-left: 0; }
+}

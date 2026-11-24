@@ -339,7 +339,7 @@ function ta_assign(PDO $pdo, int $apptId, int $tid, int $adminId, bool $override
     return ['ok' => true, 'message' => $msg];
 }
 
-function ta_assign_group(PDO $pdo, int $apptId, array $map, int $adminId, bool $override, string $notes): array
+function ta_assign_group(PDO $pdo, int $apptId, array $map, int $adminId, bool $override, string $notes, array $guestNotes = []): array
 {
     $notes = mb_substr(trim($notes), 0, 300);
     try {
@@ -361,10 +361,6 @@ function ta_assign_group(PDO $pdo, int $apptId, array $map, int $adminId, bool $
             return ta_fail('Past appointments cannot be reassigned.');
         }
         $required = tg_required_for($pdo, $a['therapists_required'] ?? null, (int)$a['service_id'], (int)$a['guest_count']);
-        if ($required < 2) {
-            $pdo->rollBack();
-            return ta_fail('This booking uses a single therapist. Use Assign Therapist instead.');
-        }
         $want = [];
         for ($g = 1; $g <= $required; $g++) {
             $want[$g] = max(0, (int)($map[$g] ?? 0));
@@ -417,7 +413,7 @@ function ta_assign_group(PDO $pdo, int $apptId, array $map, int $adminId, bool $
             if ($new > 0) {
                 $ins->execute([$apptId, $g, $new, $adminId ?: null]);
             }
-            $note = trim('Guest ' . $g . (isset($mismatch[$g]) ? ' (specialization override)' : '') . ($notes !== '' ? ': ' . $notes : ''));
+            $note = trim('Guest ' . $g . (isset($guestNotes[$g]) && $new > 0 ? ' – ' . $guestNotes[$g] : '') . (isset($mismatch[$g]) ? ' (specialization override)' : '') . ($notes !== '' ? ': ' . $notes : ''));
             $log->execute([$apptId, $old ?: null, $new ?: null, $adminId ?: null, mb_substr($note, 0, 300)]);
         }
         tg_mirror($pdo, $apptId);
@@ -649,7 +645,7 @@ function ta_load(PDO $pdo): array
         $assignable[] = $card;
         $eligibleN++;
         $reason = '';
-        if ($staff['status'] === 'awaiting') {
+        if ($staff['status'] === 'awaiting' || $staff['status'] === 'recommended') {
             $reason = 'unassigned';
         } elseif ($staff['status'] === 'conflict') {
             $reason = 'conflict';

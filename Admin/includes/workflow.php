@@ -14,6 +14,7 @@ require_once __DIR__ . '/therapists-data.php';
 
 const WF_ASSIGNMENT = [
     'awaiting' => 'Awaiting Assignment',
+    'recommended' => 'Recommendations Ready',
     'partial'  => 'Partially Assigned',
     'full'     => 'Fully Assigned',
     'conflict' => 'Assignment Conflict',
@@ -71,6 +72,13 @@ function wf_staffing(PDO $pdo, array $a, ?array $base = null, ?array $assignMap 
         $key = 'conflict';
     } elseif ($assigned === 0) {
         $key = 'awaiting';
+        /* Recommendations are ready when the engine can staff every guest with an eligible therapist. */
+        if ($status === 'confirmed' && (string)$a['appointment_date'] >= date('Y-m-d')) {
+            $base ??= ta_base($pdo);
+            if (sa_eligible_count($pdo, $a, $base) >= $required) {
+                $key = 'recommended';
+            }
+        }
     } elseif ($assigned < $required) {
         $key = 'partial';
     } else {
@@ -170,6 +178,9 @@ function wf_stage(array $a, array $staff, bool $checkedIn): array
     }
     if ($staff['status'] === 'conflict') {
         return $mk('assignment', 'Assignment Conflict', 'Resolve in Therapist Assignment: ' . $staff['conflicts'][0], 'therapist-assignment', 'danger', 3);
+    }
+    if ($staff['status'] === 'recommended') {
+        return $mk('assignment', 'Recommendations Ready', 'Review the recommended therapists (' . $staff['required'] . ', 1 per guest) and click Confirm Assignment.', 'therapist-assignment', 'warn', 3);
     }
     if ($staff['status'] !== 'full') {
         $n = $staff['required'];
@@ -306,3 +317,5 @@ function wf_chip_html(?array $w): string
     }
     return '<span class="wf-block">' . $html . '</span>';
 }
+
+require_once __DIR__ . '/smart-assignment.php';

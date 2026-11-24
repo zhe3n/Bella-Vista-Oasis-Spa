@@ -34,7 +34,13 @@ try {
     if (!ta_ready($pdo)) {
         ta_out(['ok' => false, 'error' => 'Run database/therapist-assignment-extensions.sql first.'], 409);
     }
+    if (in_array($action, ['assign', 'assign_group', 'confirm_assignment'], true) && !sa_authorize($pdo, $adminId)) {
+        ta_out(['ok' => false, 'error' => 'Only an active administrator account can assign therapists.'], 403);
+    }
     switch ($action) {
+        case 'confirm_assignment':
+            $guestMap = $_POST['guest'] ?? [];
+            ta_out(sa_confirm($pdo, (int)($_POST['appointment_id'] ?? 0), is_array($guestMap) ? $guestMap : [], $adminId, !empty($_POST['override']), (string)($_POST['notes'] ?? '')));
         case 'assign':
             ta_out(ta_assign($pdo, (int)($_POST['appointment_id'] ?? 0), (int)($_POST['therapist_id'] ?? 0), $adminId, !empty($_POST['override']), (string)($_POST['notes'] ?? '')));
         case 'assign_group':

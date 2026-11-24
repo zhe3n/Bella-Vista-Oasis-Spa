@@ -450,7 +450,7 @@
         assignForm.reset();
         $('#assignError').hidden = true;
         $('#as_therapist').value = '';
-        assignForm.elements.action.value = 'assign';
+        assignForm.elements.action.value = 'confirm_assignment';
         $('#asOverrideRow').hidden = true;
         $('#asUnassign').hidden = true;
         $('#asInfo').innerHTML = '';
@@ -477,13 +477,13 @@
         dl.appendChild(w);
     }
 
-    function loadRecommend(id) {
+    function loadRecommend(id, replan) {
         var list = $('#asList');
         list.innerHTML = '';
-        list.appendChild(el('p', 'cell-sub', 'Checking availability…'));
-        api('/therapist-recommend.php?appointment_id=' + encodeURIComponent(id)).then(function (d) {
+        list.appendChild(el('p', 'cell-sub', replan ? 'Regenerating recommendations…' : 'Finding the best available therapists…'));
+        api('/therapist-smart.php?appointment_id=' + encodeURIComponent(id) + (replan ? '&replan=1' : '')).then(function (d) {
             list.innerHTML = '';
-            if (!d.ok) { list.appendChild(el('p', 'cell-sub', d.error || 'Unable to check therapists.')); return; }
+            if (!d.ok) { list.appendChild(el('p', 'cell-sub', d.error || 'Unable to calculate recommendations.')); return; }
             asRec = d;
             var a = d.appointment;
             var info = $('#asInfo');
@@ -493,103 +493,119 @@
             infoItem(info, 'Date', a.date_label);
             infoItem(info, 'Time', a.start_label + ' – ' + a.end_label);
             infoItem(info, 'Room', a.room);
-            if (a.required > 1) {
-                infoItem(info, 'Guests', String(a.guests));
-                infoItem(info, 'Therapists', a.assigned + ' of ' + a.required + ' assigned (1 per guest)');
-            } else {
-                infoItem(info, 'Current Therapist', a.therapist || 'Unassigned');
+            infoItem(info, 'Guests', String(a.guests));
+            assignForm.elements.action.value = 'confirm_assignment';
+            $('#asUnassign').hidden = true;
+            if (asPreset && !replan) {
+                var pt = d.therapists.filter(function (t) { return t.id === asPreset && t.eligible; })[0];
+                var taken = d.guests.some(function (g) { return g.selected === asPreset; });
+                var open = d.guests.filter(function (g) { return g.source !== 'saved'; })[0];
+                if (pt && !taken && open) { open.selected = asPreset; }
             }
-            $('#asUnassign').hidden = !a.therapist_id || a.required > 1;
-            assignForm.elements.action.value = a.required > 1 ? 'assign_group' : 'assign';
-            if (a.required > 1) { renderGroup(d); return; }
-
-            var groups = [
-                ['Recommended · specialization match', function (t) { return t.eligible && t.compatible; }],
-                ['Other available therapists', function (t) { return t.eligible && !t.compatible; }],
-                ['Unavailable', function (t) { return !t.eligible; }]
-            ];
-            groups.forEach(function (g) {
-                var items = d.therapists.filter(g[1]);
-                if (!items.length) { return; }
-                list.appendChild(el('p', 'as-group', g[0]));
-                items.forEach(function (t) {
-                    var row = el('label', 'as-item' + (t.eligible ? '' : ' is-off') + (t.current ? ' is-current' : ''));
-                    var r = el('input');
-                    r.type = 'radio';
-                    r.name = 'pick';
-                    r.value = String(t.id);
-                    r.disabled = !t.eligible || t.current;
-                    r.addEventListener('change', function () { pick(t); });
-                    row.appendChild(r);
-                    row.appendChild(avatar(t, 'avatar-sm'));
-                    var tx = el('span', 'as-text');
-                    tx.appendChild(el('strong', null, t.name));
-                    tx.appendChild(el('em', null, t.specialization + (t.current ? ' · currently assigned' : '') + (t.reason ? ' · ' + t.reason : '')));
-                    row.appendChild(tx);
-                    if (t.eligible && !t.compatible) { row.appendChild(el('span', 'badge st-pending', 'No match')); }
-                    if (t.eligible && t.compatible) { row.appendChild(el('span', 'badge rs-available', 'Match')); }
-                    list.appendChild(row);
-                    if (asPreset === t.id && t.eligible && !t.current) { r.checked = true; pick(t); }
-                });
-            });
+            renderSmart(d);
         }).catch(function () {
             list.innerHTML = '';
-            list.appendChild(el('p', 'cell-sub', 'Unable to check therapists.'));
+            list.appendChild(el('p', 'cell-sub', 'Unable to calculate recommendations.'));
         });
     }
 
-    function renderGroup(d) {
+    function renderSmart(d) {
         var list = $('#asList');
-        var a = d.appointment;
-        var byGuest = {};
-        a.assignments.forEach(function (x) { byGuest[x.guest_no] = x.therapist_id; });
+        var a = d.appointment, sm = d.summary;
         var byId = {};
         d.therapists.forEach(function (t) { byId[String(t.id)] = t; });
-        list.appendChild(el('p', 'as-group', 'Guests & assigned therapists · one therapist per guest'));
-        var summary = el('p', 'as-summary');
-        list.appendChild(summary);
-        var selects = [];
+
+        var head = el('div', 'sa-head');
+        var stats = el('div', 'sa-stats');
+        var statEls = {};
+        [['required', 'Required'], ['recommended', 'Recommended'], ['assigned', 'Saved'], ['remaining', 'Unassigned']].forEach(function (k) {
+            var box = el('div', 'sa-stat');
+            statEls[k[0]] = el('strong', null, '0');
+            box.appendChild(statEls[k[0]]);
+            box.appendChild(el('span', null, k[1]));
+            stats.appendChild(box);
+        });
+        head.appendChild(stats);
+        var regen = btn('Regenerate recommendations', 'btn btn-outline btn-sm', function () { loadRecommend(a.id, true); });
+        head.appendChild(regen);
+        list.appendChild(head);
+        var progress = el('p', 'as-summary');
+        list.appendChild(progress);
+        if (sm.message) { list.appendChild(el('p', 'sa-warn', sm.message)); }
+        list.appendChild(el('p', 'as-group', 'One therapist per guest · recommended therapists are preselected, change any of them before confirming'));
+
+        var rows = [];
+        function describe(g, s) {
+            var t = byId[s.value];
+            var line = g.__line, badge = g.__badge;
+            line.innerHTML = '';
+            badge.className = 'badge';
+            if (!s.value) { badge.textContent = 'Unassigned'; badge.classList.add('st-pending'); line.appendChild(el('span', 'sa-reason', 'No therapist selected for this guest.')); return; }
+            var recId = g.recommended ? String(g.recommended.id) : '', svId = g.saved ? String(g.saved.id) : '';
+            if (s.value === recId) { badge.textContent = 'Recommended'; badge.classList.add('rs-available'); }
+            else if (s.value === svId && g.saved.valid) { badge.textContent = 'Saved'; badge.classList.add('rs-available'); }
+            else { badge.textContent = 'Admin choice'; badge.classList.add('st-pending'); }
+            var reasons = (s.value === recId && g.recommended) ? g.recommended.reasons : [t.compatible ? 'Specialization fits (' + t.specialization + ')' : 'Specialization does not list this service (' + t.specialization + ')', 'Workload: ' + t.workload_label];
+            reasons.forEach(function (r) { line.appendChild(el('span', 'sa-reason', r)); });
+            if (g.saved && !g.saved.valid && s.value !== svId) { line.appendChild(el('span', 'sa-reason sa-bad', 'Previously saved ' + g.saved.name + ' is no longer available: ' + g.saved.problem)); }
+        }
 
         function refresh() {
-            var chosen = {};
-            var n = 0;
-            var mismatch = false;
-            selects.forEach(function (s) { if (s.value) { chosen[s.value] = true; n++; } });
-            selects.forEach(function (s) {
-                Array.prototype.forEach.call(s.options, function (o) {
+            var chosen = {}, n = 0, mismatch = false, recN = 0, savedN = 0;
+            rows.forEach(function (r) {
+                var v = r.select.value;
+                if (v) { chosen[v] = true; n++; if (r.g.recommended && v === String(r.g.recommended.id)) { recN++; } if (r.g.saved && r.g.saved.valid && v === String(r.g.saved.id)) { savedN++; } }
+            });
+            rows.forEach(function (r) {
+                Array.prototype.forEach.call(r.select.options, function (o) {
                     if (!o.value) { return; }
                     var t = byId[o.value];
-                    o.disabled = (!t.eligible && !t.current) || (!!chosen[o.value] && s.value !== o.value);
+                    o.disabled = !t.eligible || (!!chosen[o.value] && r.select.value !== o.value);
                 });
-                if (s.value && byId[s.value] && !byId[s.value].compatible) { mismatch = true; }
+                if (r.select.value && byId[r.select.value] && !byId[r.select.value].compatible) { mismatch = true; }
+                describe(r.g, r.select);
             });
-            summary.textContent = 'Required therapists: ' + a.required + ' · Assigned: ' + n + '/' + a.required + ' · ' + (n >= a.required ? 'Fully Assigned' : (n === 0 ? 'Awaiting Assignment' : 'Partially Assigned'));
-            summary.className = 'as-summary ' + (n < a.required ? 'is-short' : 'is-full');
+            statEls.required.textContent = String(sm.required);
+            statEls.recommended.textContent = String(sm.recommended);
+            statEls.assigned.textContent = String(sm.assigned);
+            statEls.remaining.textContent = String(sm.required - n);
+            progress.textContent = 'Selected: ' + n + '/' + sm.required + ' · ' + (n >= sm.required ? 'ready to confirm, the booking becomes Fully Assigned on confirmation' : 'not complete: the booking stays ' + (n === 0 ? 'Awaiting Assignment' : 'Partially Assigned') + ' until every guest has a therapist');
+            progress.className = 'as-summary ' + (n < sm.required ? 'is-short' : 'is-full');
             $('#asOverrideRow').hidden = !mismatch;
-            if (mismatch) { $('#asOverrideText').textContent = 'One or more selected therapists are not a specialization match for this service. Override and assign anyway.'; }
+            if (mismatch) { $('#asOverrideText').textContent = 'One or more selected therapists are not a specialization match for this service. Tick to confirm anyway. Availability and schedule checks still apply.'; }
             else { $('#as_override').checked = false; }
         }
 
-        for (var g = 1; g <= a.required; g++) {
-            (function (g) {
-                var row = el('div', 'as-guest');
-                var lab = el('label', null, 'Guest ' + g);
-                lab.setAttribute('for', 'as_g' + g);
-                var s = el('select', 'ctl');
-                s.id = 'as_g' + g;
-                s.name = 'guest[' + g + ']';
-                s.appendChild(new Option('— Unassigned —', ''));
-                d.therapists.forEach(function (t) {
-                    var txt = t.name + ' · ' + t.specialization + (t.compatible ? '' : ' · no match') + (t.eligible ? '' : ' · ' + (t.reason || 'unavailable'));
-                    s.appendChild(new Option(txt, String(t.id)));
-                });
-                s.value = byGuest[g] ? String(byGuest[g]) : '';
-                s.addEventListener('change', refresh);
-                selects.push(s);
-                row.appendChild(lab);
-                row.appendChild(s);
-                list.appendChild(row);
-            })(g);
+        d.guests.forEach(function (g) {
+            var row = el('div', 'as-guest sa-guest');
+            var top = el('div', 'sa-guest-top');
+            var lab = el('label', null, 'Guest ' + g.guest_no);
+            lab.setAttribute('for', 'as_g' + g.guest_no);
+            var s = el('select', 'ctl');
+            s.id = 'as_g' + g.guest_no;
+            s.name = 'guest[' + g.guest_no + ']';
+            s.appendChild(new Option('— Unassigned —', ''));
+            d.therapists.forEach(function (t) {
+                var txt = t.name + ' · ' + t.specialization + (t.eligible ? ' · ' + t.workload.day_min + ' min today' : ' · unavailable: ' + (t.reason || 'unavailable'));
+                s.appendChild(new Option(txt, String(t.id)));
+            });
+            s.value = g.selected ? String(g.selected) : '';
+            var badge = el('span', 'badge');
+            top.appendChild(lab); top.appendChild(s); top.appendChild(badge);
+            var line = el('div', 'sa-why');
+            g.__badge = badge; g.__line = line;
+            s.addEventListener('change', refresh);
+            row.appendChild(top); row.appendChild(line);
+            list.appendChild(row);
+            rows.push({ g: g, select: s });
+        });
+
+        var off = d.therapists.filter(function (t) { return !t.eligible; });
+        if (off.length) {
+            var det = el('details', 'sa-off');
+            det.appendChild(el('summary', null, 'Unavailable therapists (' + off.length + ') and why'));
+            off.forEach(function (t) { det.appendChild(el('p', 'sa-reason', t.name + ': ' + (t.reason || 'unavailable'))); });
+            list.appendChild(det);
         }
         refresh();
     }
@@ -605,7 +621,7 @@
     asAppt.addEventListener('change', function () {
         $('#as_therapist').value = '';
         $('#asOverrideRow').hidden = true;
-        if (asAppt.value) { asPreset = 0; loadRecommend(asAppt.value); }
+        if (asAppt.value) { asPreset = 0; loadRecommend(asAppt.value, false); }
     });
 
     function afterChange(msg) {
@@ -618,7 +634,7 @@
         var err = $('#assignError');
         err.hidden = true;
         if (!asAppt.value) { err.textContent = 'Select an appointment.'; err.hidden = false; return; }
-        if (assignForm.elements.action.value !== 'assign_group' && !$('#as_therapist').value) { err.textContent = 'Select a therapist.'; err.hidden = false; return; }
+        if (assignForm.elements.action.value === 'assign' && !$('#as_therapist').value) { err.textContent = 'Select a therapist.'; err.hidden = false; return; }
         var b = $('#assignSubmit');
         b.disabled = true;
         postForm(assignForm).then(function (d) {
