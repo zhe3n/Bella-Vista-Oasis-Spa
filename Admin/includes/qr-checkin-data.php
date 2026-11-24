@@ -333,6 +333,14 @@ function qr_eligibility(array $a, array $s, DateTimeImmutable $now): array
     if ((string)$a['appointment_date'] !== $now->format('Y-m-d')) {
         return $block('not_eligible', 'This appointment is scheduled for ' . appt_date_label((string)$a['appointment_date']) . '. Check-in is only available on the appointment date.');
     }
+    if ($window['state'] === 'early') {
+        return $block('not_eligible', $window['message']);
+    }
+    if (!wf_is_fully_assigned(db(), (int)$a['id'])) {
+        $staff = wf_describe_id(db(), (int)$a['id']);
+        $prog  = $staff ? $staff['assignment']['progress'] : '0/' . max(1, (int)($a['guest_count'] ?? 1));
+        return $block('not_assigned', 'Check-in is blocked until every guest has their own therapist (' . $prog . ' assigned). Finish the assignment in Therapist Assignment first.');
+    }
     return ['ok' => true, 'code' => 'ok', 'message' => '', 'window' => $window];
 }
 
@@ -429,6 +437,7 @@ function qr_method_label(?string $m): string
 /** Everything the Live Verification Spotlight needs about one appointment. */
 function qr_card(array $a, array $state): array
 {
+    $wf = wf_describe_id(db(), (int)$a['id']);
     $smap = dash_status_map();
     $pmap = dash_payment_map();
     $st   = (string)$a['appointment_status'];
@@ -452,9 +461,10 @@ function qr_card(array $a, array $state): array
             'duration'      => (int)$a['duration'],
             'room'          => (string)($a['room_name'] ?? '—'),
             'room_type'     => (string)($a['room_type'] ?? ''),
-            'therapist'     => $a['therapist_name'] !== null ? (string)$a['therapist_name'] : 'Unassigned',
+            'therapist'     => qr_therapist_summary($a, $wf),
             'specialization' => (string)($a['specialization'] ?? ''),
         ],
+        'workflow' => $wf,
         'customer' => [
             'id'       => (int)$a['customer_id'],
             'name'     => $name !== '' ? $name : 'Unknown guest',
@@ -1088,8 +1098,32 @@ function qr_manual_confirm(PDO $pdo, int $apptId, int $adminId, bool $identityOk
  * Today's arrival monitor
  * ===================================================================== */
 
+/** "Maria Santos" for one guest, "Maria Santos +3 (4 of 4 assigned)" for a group. */
+function qr_therapist_summary(array $a, ?array $wf): string
+{
+    $guests = max(1, (int)($a['guest_count'] ?? 1));
+    $names  = [];
+    foreach ($wf['assignment']['guests'] ?? [] as $g) {
+        if (!empty($g['therapist'])) {
+            $names[] = (string)$g['therapist'];
+        }
+    }
+    if ($wf && isset($wf['assignment']['assigned'])) {
+        $n = (int)$wf['assignment']['assigned'];
+        if ($n === 0) {
+            return 'Unassigned';
+        }
+        if ($guests === 1) {
+            return $names ? $names[0] : (string)($a['therapist_name'] ?? 'Unassigned');
+        }
+        return ($names ? $names[0] . ($n > 1 ? ' +' . ($n - 1) : '') . ' · ' : '') . $n . ' of ' . $guests . ' assigned';
+    }
+    return $a['therapist_name'] !== null ? (string)$a['therapist_name'] : 'Unassigned';
+}
+
 function qr_arrival_row(array $a, array $state, DateTimeImmutable $now): array
 {
+    $wf = wf_describe_id(db(), (int)$a['id']);
     $arrival = $state['arrival'];
     $sub     = '';
     if ($arrival === 'checked_in' && $state['checked_in_at']) {
@@ -1111,7 +1145,8 @@ function qr_arrival_row(array $a, array $state, DateTimeImmutable $now): array
         'initials' => name_initials($name),
         'service'  => (string)($a['service_name'] ?? '—'),
         'room'     => (string)($a['room_name'] ?? ''),
-        'therapist' => $a['therapist_name'] !== null ? (string)$a['therapist_name'] : 'Unassigned',
+        'therapist' => qr_therapist_summary($a, $wf),
+        'workflow' => $wf ? ['stage' => $wf['stage'], 'assignment' => ['status' => $wf['assignment']['status'], 'label' => $wf['assignment']['label'], 'progress' => $wf['assignment']['progress']], 'payment' => $wf['payment']] : null,
         'time'     => appt_time_label((string)$a['start_time']),
         'time_end' => appt_time_label((string)$a['end_time']),
         'verification' => ['key' => $state['verification'], 'label' => qr_verification_label($state['verification'])],

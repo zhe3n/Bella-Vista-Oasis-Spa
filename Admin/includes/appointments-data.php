@@ -224,7 +224,8 @@ function appt_transitions(): array
         'confirm' => ['from' => ['pending'],              'to' => 'confirmed'],
         'complete' => ['from' => ['confirmed'],           'to' => 'completed'],
         'no_show'  => ['from' => ['confirmed'],           'to' => 'no_show'],
-        'cancel'   => ['from' => ['pending', 'confirmed'], 'to' => 'cancelled'],
+        'reject'   => ['from' => ['pending'],             'to' => 'cancelled'],
+        'cancel'   => ['from' => ['confirmed'],           'to' => 'cancelled'],
     ];
 }
 
@@ -279,6 +280,11 @@ function appt_render_rows(array $rows, bool $filtered): string
 
     $smap = dash_status_map();
     $pmap = dash_payment_map();
+    try {
+        $wfMap = wf_describe_many(db(), array_map(static fn(array $x): int => (int)$x['id'], $rows));
+    } catch (Throwable $e) {
+        $wfMap = [];
+    }
 
     ob_start();
     foreach ($rows as $r) {
@@ -329,7 +335,7 @@ function appt_render_rows(array $rows, bool $filtered): string
                 <span class="badge <?= e($psClass) ?>"><?= e($psLabel) ?></span>
                 <span class="cell-sub"><?= e($payNote) ?></span>
             </td>
-            <td data-label="Status"><span class="badge <?= e($stClass) ?>"><?= e($stLabel) ?></span></td>
+            <td data-label="Status"><span class="badge <?= e($stClass) ?>"><?= e($stLabel) ?></span><?= wf_chip_html($wfMap[$id] ?? null) ?></td>
             <td data-label="Actions" class="col-actions">
                 <button type="button" class="row-menu" data-id="<?= $id ?>" data-status="<?= e($st) ?>" data-actions="<?= e($actions) ?>" aria-haspopup="menu" aria-label="Actions for <?= e(appt_code($id)) ?>">
                     <?= icon('dots') ?>
@@ -478,6 +484,7 @@ function appt_detail(PDO $pdo, int $id): ?array
         'is_pregnant'     => (int)$a['is_pregnant'],
         'payments'        => $payments,
         'actions'         => appt_actions_for($st),
+        'workflow'        => wf_describe_id($pdo, (int)$a['id']),
     ];
 }
 
@@ -569,14 +576,19 @@ function appt_save(PDO $pdo, array $in, ?int $id): array
         }
 
         $pdo->beginTransaction();
+        if ($id !== null) {
+            tg_lock($pdo);
+        }
 
+        $reviewTherapists = $id !== null;
         $v = bk_validate($pdo, [
             'service_id'   => $serviceId,
             'room_id'      => $roomId,
-            'therapist_id' => $therapistId,
+            'therapist_id' => $reviewTherapists ? 0 : $therapistId,
             'date'         => $date,
             'start'        => $start,
             'guests'       => $guests,
+            'skip_therapists' => $reviewTherapists,
         ], $id ?? 0, true, $scheduleChanged);
 
         if (!$v['ok']) {
@@ -615,7 +627,12 @@ function appt_save(PDO $pdo, array $in, ?int $id): array
             $savedId = $id;
         }
 
-        tg_sync_single($pdo, $savedId, (int)($v['therapist_id'] ?? 0));
+        $releasedGuests = [];
+        if ($id === null) {
+            tg_sync_single($pdo, $savedId, (int)($v['therapist_id'] ?? 0));
+        } else {
+            $releasedGuests = wf_review_assignments($pdo, $savedId, (int)($_SESSION['admin_id'] ?? 0), $scheduleChanged ? 'a schedule change' : 'an edit');
+        }
 
         if ($payStatus === 'paid') {
             $stmt = $pdo->prepare("SELECT COUNT(*) FROM payments WHERE appointment_id = ? AND payment_status = 'paid'");
@@ -640,7 +657,8 @@ function appt_save(PDO $pdo, array $in, ?int $id): array
         'id'      => $savedId,
         'message' => $id === null
             ? 'Appointment ' . appt_code($savedId) . ' created.'
-            : 'Appointment ' . appt_code($savedId) . ' updated.' . ($lateResched['forfeit'] ? ' The downpayment is forfeited because of the late reschedule.' : ''),
+            : 'Appointment ' . appt_code($savedId) . ' updated.' . ($lateResched['forfeit'] ? ' The downpayment is forfeited because of the late reschedule.' : '')
+                . ($releasedGuests ? ' These therapists were released because they are not available for the new schedule and need reassigning: ' . implode('; ', $releasedGuests) . '.' : ''),
     ];
 }
 
@@ -747,8 +765,22 @@ function appt_transition(PDO $pdo, int $id, string $action): array
             $pdo->rollBack();
             return ['ok' => false, 'error' => 'Only appointments scheduled for today or earlier can be updated this way.'];
         }
+        if ($action === 'confirm' && (string)$row['appointment_date'] < date('Y-m-d')) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'This booking\'s date has already passed and it can no longer be confirmed.'];
+        }
+        if ($action === 'complete') {
+            if (!wf_is_fully_assigned($pdo, $id)) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'Every guest needs their own assigned therapist before this appointment can be completed. Finish the assignment in Therapist Assignment first.'];
+            }
+            if (!wf_checked_in($pdo, $id)) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'The guest has not been checked in yet. Check them in at QR Check-in before completing the treatment.'];
+            }
+        }
 
-        if ($action === 'cancel') {
+        if ($action === 'cancel' || $action === 'reject') {
             $pol = bk_cancel_policy($pdo, $row);
             $pdo->prepare('UPDATE appointments SET appointment_status = ?, cancelled_at = ?, cancellation_forfeited = ? WHERE id = ?')
                 ->execute(['cancelled', now(), $pol['late'] ? 1 : 0, $id]);
@@ -771,7 +803,7 @@ function appt_transition(PDO $pdo, int $id, string $action): array
         return ['ok' => false, 'error' => 'Unable to update the appointment right now.'];
     }
 
-    $labels = ['confirm' => 'confirmed', 'complete' => 'marked as completed', 'no_show' => 'marked as no show', 'cancel' => 'cancelled'];
+    $labels = ['confirm' => 'confirmed. Next: assign one therapist per guest in Therapist Assignment', 'complete' => 'marked as completed', 'no_show' => 'marked as no show', 'cancel' => 'cancelled', 'reject' => 'rejected'];
     return ['ok' => true, 'message' => 'Appointment ' . appt_code($id) . ' ' . $labels[$action] . '.' . $policyNote];
 }
 
@@ -791,3 +823,5 @@ function appt_cancel_preview(PDO $pdo, int $id): array
 }
 
 require_once __DIR__ . '/billing-data.php';
+
+require_once __DIR__ . '/workflow.php';

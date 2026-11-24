@@ -223,13 +223,14 @@
     var ACTIONS = {
         view:     { label: 'View Details' },
         edit:     { label: 'Edit Appointment' },
-        confirm:  { label: 'Confirm Appointment', title: 'Confirm appointment', text: 'Confirm this appointment? The guest will be marked as confirmed.', button: 'Confirm' },
+        confirm:  { label: 'Confirm Appointment', title: 'Confirm appointment', text: 'Confirm this appointment? Payment status is not changed. After confirming, assign one therapist per guest in Therapist Assignment.', button: 'Confirm' },
         complete: { label: 'Mark as Completed', title: 'Mark as completed', text: 'Mark this appointment as completed? This cannot be undone from this list.', button: 'Mark Completed' },
         no_show:  { label: 'Mark as No Show', title: 'Mark as no show', text: 'Mark this guest as a no show? This cannot be undone from this list.', button: 'Mark No Show', danger: true },
+        reject:   { label: 'Reject Booking', title: 'Reject booking', text: 'Reject this booking? It will be cancelled and will not continue through the booking workflow.', button: 'Reject Booking', danger: true },
         cancel:   { label: 'Cancel Appointment', title: 'Cancel appointment', text: 'Cancel this appointment? This cannot be undone from this list.', button: 'Cancel Appointment', danger: true },
         'delete': { label: 'Delete Appointment', title: 'Delete appointment', text: 'Permanently delete this appointment together with its payment records and check-in history? This cannot be undone.', button: 'Delete Permanently', danger: true }
     };
-    var ORDER = ['view', 'edit', 'confirm', 'complete', 'no_show', 'cancel', 'delete'];
+    var ORDER = ['view', 'edit', 'confirm', 'complete', 'no_show', 'reject', 'cancel', 'delete'];
 
     var menu = $('#rowMenuPop');
     var menuBtn = null;
@@ -253,10 +254,10 @@
         if (action === 'view') { openDetail(id); return; }
         if (action === 'edit') { openEdit(id); return; }
         var def = ACTIONS[action];
-        if (action === 'cancel') {
+        if (action === 'cancel' || action === 'reject') {
             post('/appointment-action.php', { action: 'cancel_preview', id: String(id) }).then(function (d) {
                 if (!d.ok) { toast(d.error || 'Action failed.'); return; }
-                askConfirm(d.late ? 'Late cancellation' : def.title, d.message + ' Cancel this appointment?', def.button, function () { runAction(action, id); });
+                askConfirm(d.late ? 'Late cancellation' : def.title, d.message + (action === 'reject' ? ' Reject this booking?' : ' Cancel this appointment?'), def.button, function () { runAction(action, id); });
             }).catch(function () { toast('Network error. Please try again.'); });
             return;
         }
@@ -275,7 +276,7 @@
         menu.innerHTML = '';
         ORDER.forEach(function (key) {
             if (key !== 'view' && allowed.indexOf(key) === -1) { return; }
-            if (key === 'cancel' || key === 'no_show' || key === 'delete') {
+            if (key === 'reject' || key === 'cancel' || key === 'no_show' || key === 'delete') {
                 if (!menu.querySelector('.dd-sep')) { menu.appendChild(el('div', 'dd-sep')); }
             }
             var item = el('button', 'dd-item' + (ACTIONS[key].danger ? ' dd-danger' : ''), ACTIONS[key].label);
@@ -341,6 +342,20 @@
             badges.appendChild(el('span', 'badge st-' + a.status, a.status_label));
             badges.appendChild(el('span', 'badge pay-' + a.payment_status, 'Payment: ' + a.payment_label));
             box.appendChild(badges);
+
+            if (a.workflow) {
+                var w = a.workflow, wb = el('div', 'wf-panel wf-' + w.stage.tone);
+                wb.appendChild(el('p', 'wf-panel-h', 'Workflow stage: ' + w.stage.label));
+                wb.appendChild(el('p', 'wf-panel-next', 'Next required action: ' + w.stage.next));
+                if (['confirmed', 'completed'].indexOf(a.status) !== -1 || w.assignment.assigned > 0) {
+                    wb.appendChild(el('p', 'wf-panel-line', 'Therapists: ' + w.assignment.progress + ' assigned · ' + w.assignment.label + ' (1 therapist per guest)'));
+                }
+                if (w.assignment.conflicts && w.assignment.conflicts.length) {
+                    w.assignment.conflicts.forEach(function (c) { wb.appendChild(el('p', 'wf-panel-line wf-bad', c)); });
+                }
+                wb.appendChild(el('p', 'wf-panel-line', 'Payment (separate from approval): ' + w.payment.label + (w.payment.next ? ' · ' + w.payment.next : '')));
+                box.appendChild(wb);
+            }
 
             var dl = el('dl', 'detail-grid');
             var contact = [a.customer_email, a.customer_phone].filter(Boolean);

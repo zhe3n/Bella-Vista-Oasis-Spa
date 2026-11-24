@@ -255,8 +255,19 @@ function bill_list(PDO $pdo, array $p, bool $all = false): array
     $sql   = 'SELECT r.* FROM (' . bill_status_sql() . ') r' . $where . ' ORDER BY r.' . $order . ' ' . $p['dir'] . ', r.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per);
     $stmt  = $pdo->prepare($sql);
     $stmt->execute($params);
+    $rows = array_map('bill_row_out', $stmt->fetchAll());
+    try {
+        $wf = wf_describe_many($pdo, array_column($rows, 'appointment_id'));
+    } catch (Throwable $e) {
+        $wf = [];
+    }
+    foreach ($rows as &$row) {
+        $w = $wf[(int)$row['appointment_id']] ?? null;
+        $row['workflow'] = $w ? ['stage' => $w['stage']['label'], 'tone' => $w['stage']['tone'], 'next' => $w['stage']['next'], 'assignment' => $w['assignment']['progress'] . ' therapists', 'payment' => $w['payment']['label'], 'payment_next' => $w['payment']['next']] : null;
+    }
+    unset($row);
     return [
-        'rows'   => array_map('bill_row_out', $stmt->fetchAll()),
+        'rows'   => $rows,
         'counts' => $counts,
         'total'  => $total,
         'page'   => $page,

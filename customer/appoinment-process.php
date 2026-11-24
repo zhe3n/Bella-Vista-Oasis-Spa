@@ -55,8 +55,8 @@ try {
         ap_done(false, 'Please choose a new date and time.');
     }
     $v = bk_validate($pdo, [
-        'service_id' => $a['service_id'], 'room_id' => $a['room_id'], 'therapist_id' => $a['therapist_id'] ?? 0,
-        'date' => $date, 'start' => substr($start, 0, 5), 'guests' => $a['guest_count'],
+        'service_id' => $a['service_id'], 'room_id' => $a['room_id'], 'therapist_id' => 0,
+        'date' => $date, 'start' => substr($start, 0, 5), 'guests' => $a['guest_count'], 'skip_therapists' => true,
     ], $id, true, true);
     if (!$v['ok']) {
         $pdo->rollBack();
@@ -78,6 +78,7 @@ try {
     }
     $pol = bk_resched_policy($pdo, $a);
     $pdo->prepare('UPDATE appointments SET appointment_date = ?, start_time = ?, end_time = ? WHERE id = ?')->execute([$v['date'], $v['start'], $v['end'], $id]);
+    wf_review_assignments($pdo, $id, 0, 'a customer reschedule');
     if ($pol['forfeit']) $pdo->prepare('UPDATE appointments SET cancellation_forfeited = 1 WHERE id = ?')->execute([$id]);
     $pdo->commit();
     ap_done(true, 'Reservation ' . cd_code($id) . ' moved to ' . cd_date($v['date']) . ' at ' . cd_time($v['start']) . '.' . ($pol['forfeit'] ? ' The downpayment is forfeited because of the late reschedule.' : ''));

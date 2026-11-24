@@ -478,13 +478,19 @@ function cal_prepare_move(PDO $pdo, int $id, array $in, bool $lock = false): arr
         && substr((string)$cur['start_time'], 0, 5) === substr($start, 0, 5)
         && (int)$cur['room_id'] === $roomId;
 
+    /* Only a one-guest booking can swap its therapist from the calendar. Otherwise the existing assignments
+       are re-checked after the move (wf_review_assignments) and released if the therapist is not free. */
+    $currentTid = $cur['therapist_id'] !== null ? (int)$cur['therapist_id'] : 0;
+    $explicit   = $therapistId > 0 && $therapistId !== $currentTid && (int)$cur['guest_count'] === 1;
+
     $v = bk_validate($pdo, [
         'service_id'   => (int)$cur['service_id'],
         'room_id'      => $roomId,
-        'therapist_id' => $therapistId,
+        'therapist_id' => $explicit ? $therapistId : 0,
         'date'         => $date,
         'start'        => $start,
         'guests'       => (int)$cur['guest_count'],
+        'skip_therapists' => !$explicit,
     ], $id, $lock, !$sameSlot);
     if (!$v['ok']) {
         return $fail((string)$v['error']);
@@ -499,7 +505,8 @@ function cal_prepare_move(PDO $pdo, int $id, array $in, bool $lock = false): arr
         'start_min'    => $v['start_min'],
         'end_min'      => $v['end_min'],
         'room_id'      => $roomId,
-        'therapist_id' => $therapistId,
+        'therapist_id' => $explicit ? $therapistId : $currentTid,
+        'explicit'     => $explicit,
     ];
 }
 
@@ -544,7 +551,12 @@ function cal_reschedule(PDO $pdo, int $id, array $in): array
         $pdo->prepare(
             'UPDATE appointments SET room_id = ?, therapist_id = ?, appointment_date = ?, start_time = ?, end_time = ? WHERE id = ?'
         )->execute([$m['room_id'], $m['therapist_id'] > 0 ? $m['therapist_id'] : null, $m['date'], $m['start'], $m['end'], $id]);
-        tg_sync_single($pdo, $id, (int)$m['therapist_id']);
+        $released = [];
+        if (!empty($m['explicit'])) {
+            tg_sync_single($pdo, $id, (int)$m['therapist_id']);
+        } else {
+            $released = wf_review_assignments($pdo, $id, (int)($_SESSION['admin_id'] ?? 0), 'a reschedule');
+        }
         if ($pol['forfeit']) {
             $pdo->prepare('UPDATE appointments SET cancellation_forfeited = 1 WHERE id = ?')->execute([$id]);
         }
@@ -560,7 +572,8 @@ function cal_reschedule(PDO $pdo, int $id, array $in): array
     return [
         'ok'      => true,
         'id'      => $id,
-        'message' => 'Appointment ' . appt_code($id) . ' moved to ' . appt_date_label($m['date']) . ', ' . cal_time_label($m['start_min']) . ' – ' . cal_time_label($m['end_min']) . '.' . ($pol['forfeit'] ? ' The downpayment is forfeited because of the late reschedule.' : ''),
+        'message' => 'Appointment ' . appt_code($id) . ' moved to ' . appt_date_label($m['date']) . ', ' . cal_time_label($m['start_min']) . ' – ' . cal_time_label($m['end_min']) . '.' . ($pol['forfeit'] ? ' The downpayment is forfeited because of the late reschedule.' : '')
+            . ($released ? ' These therapists were released because they are not available for the new schedule and need reassigning: ' . implode('; ', $released) . '.' : ''),
     ];
 }
 

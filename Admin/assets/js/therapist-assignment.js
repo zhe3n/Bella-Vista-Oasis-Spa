@@ -179,7 +179,7 @@
         list.innerHTML = '';
         $('#queueCount').textContent = data.queue.length;
         if (!data.queue.length) {
-            list.appendChild(el('p', 'empty', 'All upcoming bookings have an available therapist.'));
+            list.appendChild(el('p', 'empty', 'Every confirmed booking is fully assigned (1 therapist per guest).' + (data.summary.awaiting_confirmation ? ' ' + data.summary.awaiting_confirmation + ' booking(s) still await confirmation in Appointment Management.' : '')));
             return;
         }
         data.queue.forEach(function (q) {
@@ -192,9 +192,11 @@
             c.appendChild(el('p', 'queue-line', q.service));
             c.appendChild(el('p', 'queue-line', q.date_label + ' · ' + q.start_label + ' – ' + q.end_label));
             c.appendChild(el('p', 'queue-line', q.room + ' · ' + q.amount));
-            var tagTxt = q.reason === 'on_leave' ? 'Assigned therapist (' + q.therapist + ') is unavailable' : (q.required > 1 ? q.assigned + ' of ' + q.required + ' therapists assigned' : 'No therapist assigned');
-            c.appendChild(el('p', 'queue-tag ' + (q.reason === 'on_leave' ? 'is-leave' : 'is-open'), tagTxt));
-            c.appendChild(btn(q.reason === 'on_leave' ? 'Reassign' : 'Assign', 'btn btn-primary btn-sm', function () { openAssign(q.id); }));
+            var isConflict = q.reason === 'conflict';
+            c.appendChild(el('span', 'wf-chip wf-as-' + q.assignment_status, q.assignment_label + ' · ' + q.assigned + '/' + q.required));
+            c.appendChild(el('p', 'queue-tag ' + (isConflict ? 'is-leave' : 'is-open'), q.guests + (q.guests === 1 ? ' guest' : ' guests') + ' · needs ' + q.required + (q.required === 1 ? ' therapist' : ' therapists') + ' (1 per guest)'));
+            c.appendChild(el('p', 'wf-next', 'Next: ' + q.next));
+            c.appendChild(btn(isConflict ? 'Resolve' : 'Assign', 'btn btn-primary btn-sm', function () { openAssign(q.id); }));
             list.appendChild(c);
         });
     }
@@ -493,7 +495,7 @@
             infoItem(info, 'Room', a.room);
             if (a.required > 1) {
                 infoItem(info, 'Guests', String(a.guests));
-                infoItem(info, 'Therapists', a.assigned + ' of ' + a.required + ' assigned');
+                infoItem(info, 'Therapists', a.assigned + ' of ' + a.required + ' assigned (1 per guest)');
             } else {
                 infoItem(info, 'Current Therapist', a.therapist || 'Unassigned');
             }
@@ -561,7 +563,7 @@
                 });
                 if (s.value && byId[s.value] && !byId[s.value].compatible) { mismatch = true; }
             });
-            summary.textContent = 'Required therapists: ' + a.required + ' · Assigned: ' + n;
+            summary.textContent = 'Required therapists: ' + a.required + ' · Assigned: ' + n + '/' + a.required + ' · ' + (n >= a.required ? 'Fully Assigned' : (n === 0 ? 'Awaiting Assignment' : 'Partially Assigned'));
             summary.className = 'as-summary ' + (n < a.required ? 'is-short' : 'is-full');
             $('#asOverrideRow').hidden = !mismatch;
             if (mismatch) { $('#asOverrideText').textContent = 'One or more selected therapists are not a specialization match for this service. Override and assign anyway.'; }

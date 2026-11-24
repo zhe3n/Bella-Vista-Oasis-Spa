@@ -197,8 +197,7 @@ function ta_appt_card(array $a, array $assign = []): array
 {
     $tid = $a['therapist_id'] !== null ? (int)$a['therapist_id'] : 0;
     $guests   = max(1, (int)($a['guest_count'] ?? 1));
-    $stored   = $a['therapists_required'] ?? null;
-    $required = ($stored !== null && (int)$stored > 0) ? (int)$stored : ((int)($a['therapist_per_guest'] ?? 0) === 1 ? $guests : 1);
+    $required = $guests;
     if (!$assign && $tid > 0) {
         $assign = [1 => ['id' => $tid, 'name' => (string)($a['therapist_name'] ?? '')]];
     }
@@ -275,14 +274,17 @@ function ta_assign(PDO $pdo, int $apptId, int $tid, int $adminId, bool $override
     $notes = mb_substr(trim($notes), 0, 300);
     try {
         $pdo->beginTransaction();
+        tg_lock($pdo);
         $a = ta_appt_row($pdo, $apptId, true);
         if (!$a) {
             $pdo->rollBack();
             return ta_fail('That appointment no longer exists.');
         }
-        if (!in_array((string)$a['appointment_status'], ['pending', 'confirmed'], true)) {
+        if ((string)$a['appointment_status'] !== 'confirmed') {
             $pdo->rollBack();
-            return ta_fail('Only pending or confirmed appointments can be assigned.');
+            return ta_fail((string)$a['appointment_status'] === 'pending'
+                ? 'Confirm this booking in Appointment Management before assigning therapists.'
+                : 'Only confirmed appointments can have therapists assigned.');
         }
         if ((string)$a['appointment_date'] < date('Y-m-d')) {
             $pdo->rollBack();
@@ -348,9 +350,11 @@ function ta_assign_group(PDO $pdo, int $apptId, array $map, int $adminId, bool $
             $pdo->rollBack();
             return ta_fail('That appointment no longer exists.');
         }
-        if (!in_array((string)$a['appointment_status'], ['pending', 'confirmed'], true)) {
+        if ((string)$a['appointment_status'] !== 'confirmed') {
             $pdo->rollBack();
-            return ta_fail('Only pending or confirmed appointments can be assigned.');
+            return ta_fail((string)$a['appointment_status'] === 'pending'
+                ? 'Confirm this booking in Appointment Management before assigning therapists.'
+                : 'Only confirmed appointments can have therapists assigned.');
         }
         if ((string)$a['appointment_date'] < date('Y-m-d')) {
             $pdo->rollBack();
@@ -628,22 +632,28 @@ function ta_load(PDO $pdo): array
     $assignable = [];
     $eligibleN = 0;
     $coveredN = 0;
+    $awaitingConfirm = 0;
     foreach ($future as $a) {
-        $card = ta_appt_card($a, $assignMap[(int)$a['id']] ?? []);
+        if ((string)$a['appointment_status'] !== 'confirmed') {
+            $awaitingConfirm++;
+            continue;
+        }
+        $card  = ta_appt_card($a, $assignMap[(int)$a['id']] ?? []);
+        $staff = wf_staffing($pdo, $a, $base, $assignMap[(int)$a['id']] ?? []);
+        $card['assignment_status'] = $staff['status'];
+        $card['assignment_label']  = $staff['label'];
+        $card['conflicts']         = $staff['conflicts'];
+        $card['next']              = $staff['status'] === 'full'
+            ? 'Ready for check-in.'
+            : ($staff['status'] === 'conflict' ? 'Resolve: ' . $staff['conflicts'][0] : 'Assign ' . $staff['missing'] . ' more therapist' . ($staff['missing'] === 1 ? '' : 's') . '.');
         $assignable[] = $card;
         $eligibleN++;
         $reason = '';
-        $anyLeave = false;
-        foreach ($card['assignments'] as $as) {
-            if (ta_leave($base, $as['therapist_id'], $card['date']) !== null) {
-                $anyLeave = true;
-            }
-        }
-        if ($card['assigned'] === 0) {
+        if ($staff['status'] === 'awaiting') {
             $reason = 'unassigned';
-        } elseif ($anyLeave) {
-            $reason = 'on_leave';
-        } elseif ($card['assigned'] < $card['required']) {
+        } elseif ($staff['status'] === 'conflict') {
+            $reason = 'conflict';
+        } elseif ($staff['status'] === 'partial') {
             $reason = 'partial';
         } else {
             $coveredN++;
@@ -656,7 +666,7 @@ function ta_load(PDO $pdo): array
     $alerts = [];
     $un = count(array_filter($queue, static fn(array $q): bool => $q['reason'] === 'unassigned'));
     $pt = count(array_filter($queue, static fn(array $q): bool => $q['reason'] === 'partial'));
-    $rl = count($queue) - $un - $pt;
+    $rl = count(array_filter($queue, static fn(array $q): bool => $q['reason'] === 'conflict'));
     if ($un > 0) {
         $alerts[] = ['type' => 'unassigned', 'level' => 'warn', 'title' => $un . ($un === 1 ? ' unassigned appointment' : ' unassigned appointments'), 'detail' => 'These bookings need a therapist.', 'action' => 'queue', 'label' => 'Open Queue'];
     }
@@ -664,7 +674,7 @@ function ta_load(PDO $pdo): array
         $alerts[] = ['type' => 'partial', 'level' => 'warn', 'title' => $pt . ($pt === 1 ? ' group booking needs' : ' group bookings need') . ' more therapists', 'detail' => 'Not every guest has a therapist yet.', 'action' => 'queue', 'label' => 'Open Queue'];
     }
     if ($rl > 0) {
-        $alerts[] = ['type' => 'reassign', 'level' => 'warn', 'title' => $rl . ($rl === 1 ? ' booking' : ' bookings') . ' assigned to a therapist on leave', 'detail' => 'Reassign these to an available therapist.', 'action' => 'queue', 'label' => 'Reassign'];
+        $alerts[] = ['type' => 'reassign', 'level' => 'warn', 'title' => $rl . ($rl === 1 ? ' booking has' : ' bookings have') . ' an assignment conflict', 'detail' => 'A therapist is on leave, off shift, inactive or double-booked. Reassign these guests.', 'action' => 'queue', 'label' => 'Reassign'];
     }
     foreach ($leaveNow as $tid) {
         $n = 0;
@@ -692,6 +702,9 @@ function ta_load(PDO $pdo): array
     }
     $soon = date('Y-m-d', strtotime($today . ' +2 days'));
     $pend = count(array_filter($future, static fn(array $a): bool => $a['appointment_status'] === 'pending' && $a['appointment_date'] <= $soon));
+    if ($awaitingConfirm > 0 && $pend === 0) {
+        $alerts[] = ['type' => 'pending', 'level' => 'info', 'title' => $awaitingConfirm . ($awaitingConfirm === 1 ? ' booking' : ' bookings') . ' awaiting admin confirmation', 'detail' => 'Therapists are assigned only after a booking is confirmed.', 'action' => 'appointments', 'label' => 'Review'];
+    }
     if ($pend > 0) {
         $alerts[] = ['type' => 'pending', 'level' => 'info', 'title' => $pend . ($pend === 1 ? ' pending session' : ' pending sessions') . ' within 48 hours', 'detail' => 'Not yet confirmed.', 'action' => 'appointments', 'label' => 'Review'];
     }
@@ -719,6 +732,7 @@ function ta_load(PDO $pdo): array
             'capacity'     => $capTotal,
             'utilization'  => $capTotal ? (int)round($todayTotal / $capTotal * 100) : null,
             'unassigned'   => $un,
+            'awaiting_confirmation' => $awaitingConfirm,
         ],
     ];
 }
@@ -1250,3 +1264,5 @@ function tg_available(array $ctx, int $s, int $e, string $serviceName = ''): arr
     usort($out, static fn(array $x, array $y): int => ((int)$y['compatible'] <=> (int)$x['compatible']) ?: $x['id'] <=> $y['id']);
     return $out;
 }
+
+require_once __DIR__ . '/workflow.php';

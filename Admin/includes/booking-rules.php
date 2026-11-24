@@ -301,7 +301,7 @@ function bk_validate(PDO $pdo, array $in, int $excludeId, bool $lock, bool $chec
     }
 
     $therapistIds = $therapistId > 0 ? [$therapistId] : [];
-    if ($excludeId > 0 && tg_ready($pdo)) {
+    if ($excludeId > 0 && tg_ready($pdo) && empty($in['skip_therapists'])) {
         foreach (tg_assigned($pdo, $excludeId) as $guestNo => $otherId) {
             if ($guestNo >= 2 && !in_array($otherId, $therapistIds, true)) {
                 $therapistIds[] = $otherId;

@@ -367,24 +367,19 @@ require __DIR__ . '/includes/header.php';
                 }
                 return null;
             };
-            /* Expected gallery files live in customer/assets/images/. Once a file with that exact name is added it is used first;
-               until then the Admin room photo or an existing bundled image is shown, so nothing breaks. */
-            $own = function (string $file): ?string {
-                return is_file(__DIR__ . '/assets/images/' . $file) ? cu_url('/assets/images/' . $file) : null;
-            };
             $tiles = [
                 ['name' => 'Reception & Welcome Area', 'text' => 'A warm, calm welcome from the moment you arrive.',
-                 'img' => $own('reception-welcome-area.jpg') ?? lp_img('dashboard-banner.jpg', 'hero-spa.jpg')],
+                 'img' => lp_img('dashboard-banner.jpg', 'hero-spa.jpg')],
                 ['name' => 'Single Treatment Room', 'text' => 'Private, quiet rooms for one-on-one care.',
-                 'img' => $own('single-treatment-room.jpg') ?? $upload('/single/i') ?? lp_img('single-dual-chambers.jpg', 'hero-spa.jpg')],
+                 'img' => $upload('/single/i') ?? lp_img('facility-single-rooms.jpg', 'single-dual-chambers.jpg')],
                 ['name' => 'Couples Suite', 'text' => 'A shared suite for two, made for unhurried time together.',
-                 'img' => $own('couples-suite.jpg') ?? $upload('/couple/i') ?? lp_img('private-couples-suites.jpg', 'hero-spa.jpg')],
+                 'img' => $upload('/couple/i') ?? lp_img('facility-couples-suites.jpg', 'private-couples-suites.jpg')],
                 ['name' => 'Family Spa Lounge', 'text' => 'Spacious comfort for family and barkada sessions.',
-                 'img' => $own('family-spa-lounge.jpg') ?? $upload('/family|barkada|lounge/i') ?? lp_img('wellness-collage-2.png', 'hero-spa.jpg')],
+                 'img' => $upload('/family|barkada|lounge/i') ?? lp_img('facility-family-lounge.jpg', 'wellness-collage-2.png')],
                 ['name' => 'Foot Reflexology Room', 'text' => 'A relaxed setting for focused foot therapy.',
-                 'img' => $own('foot-reflexology-room.jpg') ?? $upload('/reflex|foot/i') ?? lp_img('spa-background.jpg', 'hero-spa.jpg')],
+                 'img' => $upload('/reflex|foot/i') ?? lp_img('spa-background.jpg', 'hero-spa.jpg')],
                 ['name' => 'Wellness Details', 'text' => 'Soothing oils, botanicals and fresh linens in every room.',
-                 'img' => $own('wellness-details.jpg') ?? lp_img('organic-ritual-oils.jpg', 'wellness-collage-1.png')],
+                 'img' => lp_img('organic-ritual-oils.jpg', 'wellness-collage-1.png')],
             ];
             $galleryFallback = cu_url('/assets/images/hero-spa.jpg');
             ?>

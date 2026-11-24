@@ -208,7 +208,7 @@ require __DIR__ . '/includes/header.php';
             <p class="qr-policy" id="policyText">
                 Check-in opens <strong id="polEarly"><?= (int)$policy['early'] ?></strong> min before and stays open <strong id="polLate"><?= (int)$policy['late'] ?></strong> min after the start time.
                 <span id="polPending"><?= $policy['allow_pending'] ? 'Pending bookings may be checked in.' : 'Only confirmed bookings can be checked in.' ?></span>
-                Arrivals outside the window need a staff acknowledgement.
+                Guests cannot be checked in before the window opens, and a late arrival needs a staff acknowledgement. Check-in is also blocked until every guest has their own assigned therapist.
             </p>
             <p class="qr-policy" id="arriveText">
                 <strong>Arrival reminder:</strong> guests must arrive <strong><?= (int)$arriveBefore ?> minutes</strong> before their scheduled time. A guest who arrives after the start time gets a shortened session that still ends at the original time, so later bookings stay on schedule.
@@ -295,7 +295,7 @@ require __DIR__ . '/includes/header.php';
                 <div><p class="label-small">Reception policy</p><h2 class="card-title" id="settingsTitle">Check-in Window</h2></div>
                 <button type="button" class="icon-btn" data-close aria-label="Close"><?= icon('close') ?></button>
             </header>
-            <p class="confirm-text">Set how early and how late guests can be checked in relative to the appointment start time. Arrivals outside the window show a warning that staff must acknowledge.</p>
+            <p class="confirm-text">Set how early and how late guests can be checked in relative to the appointment start time. Early arrivals are blocked until the window opens; late arrivals show a warning that staff must acknowledge. Check-in also requires every guest to have an assigned therapist.</p>
             <p class="form-error" id="settingsError" role="alert" hidden></p>
             <div class="qr-form-row">
                 <div class="field"><label for="setEarly">Opens (minutes before start)</label><input type="number" id="setEarly" name="early_minutes" min="0" max="720" step="1" required></div>

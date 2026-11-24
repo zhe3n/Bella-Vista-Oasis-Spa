@@ -69,28 +69,16 @@ function tg_pairs_sql(PDO $pdo): string
     return '(SELECT appointment_id, therapist_id FROM appointment_therapists UNION ' . $legacy . ')';
 }
 
-/** Therapists needed: one per guest when the service is flagged for simultaneous individual treatments, otherwise one. */
+/** Strict 1:1 policy: every guest has their own therapist, whatever the service. */
 function tg_required(PDO $pdo, int $serviceId, int $guests): int
 {
-    static $flags = [];
-    if (!tg_ready($pdo)) {
-        return 1;
-    }
-    if (!isset($flags[$serviceId])) {
-        $st = $pdo->prepare('SELECT therapist_per_guest FROM services WHERE id = ?');
-        $st->execute([$serviceId]);
-        $flags[$serviceId] = (int)$st->fetchColumn() === 1;
-    }
-    return $flags[$serviceId] ? max(1, $guests) : 1;
+    return max(1, $guests);
 }
 
-/** Therapists a saved appointment needs: the number stored with the booking, otherwise the service rule. */
+/** Therapists a saved appointment needs: always one per guest (guest_count is the single source of truth). */
 function tg_required_for(PDO $pdo, $stored, int $serviceId, int $guests): int
 {
-    if ($stored !== null && $stored !== '' && (int)$stored > 0) {
-        return (int)$stored;
-    }
-    return tg_required($pdo, $serviceId, $guests);
+    return max(1, $guests);
 }
 
 /** guest_no => therapist_id for one appointment. */

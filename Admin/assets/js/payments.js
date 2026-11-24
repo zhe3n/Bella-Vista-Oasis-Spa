@@ -172,6 +172,12 @@
             td = el('td');
             td.appendChild(el('strong', null, r.guest));
             td.appendChild(el('span', 'pay-sub', r.service + (r.ref !== '—' ? ' · ' + r.ref : '')));
+            if (r.workflow) {
+                var wfc = el('span', 'wf-chip wf-' + r.workflow.tone, 'Appointment: ' + r.workflow.stage);
+                wfc.title = 'Next: ' + r.workflow.next;
+                td.appendChild(wfc);
+                td.appendChild(el('span', 'wf-next', 'Next: ' + (r.workflow.payment_next || r.workflow.next)));
+            }
             tr.appendChild(td);
 
             td = el('td');

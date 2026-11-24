@@ -248,7 +248,12 @@
             if (r.room) { s.appendChild(el('span', 'cell-sub', r.room)); }
             tr.appendChild(s);
 
-            tr.appendChild(el('td', null, r.therapist));
+            var th = el('td', null, r.therapist);
+            if (r.workflow) {
+                th.appendChild(el('span', 'wf-chip wf-' + r.workflow.stage.tone, r.workflow.stage.label));
+                if (r.workflow.stage.key === 'assignment') { th.appendChild(el('span', 'cell-sub', r.workflow.assignment.progress + ' · ' + r.workflow.assignment.label)); }
+            }
+            tr.appendChild(th);
 
             var t = el('td'); t.appendChild(el('span', 'cell-main', r.time)); t.appendChild(el('span', 'cell-sub', 'to ' + r.time_end));
             tr.appendChild(t);
@@ -455,6 +460,13 @@
         if (a.specialization) { p2.appendChild(el('span', null, a.specialization)); }
         two.appendChild(p1); two.appendChild(p2);
         spotBody.appendChild(two);
+
+        if (c.workflow && c.workflow.stage) {
+            var wfb = el('div', 'wf-banner wf-' + c.workflow.stage.tone);
+            wfb.appendChild(el('strong', null, 'Workflow stage: ' + c.workflow.stage.label));
+            wfb.appendChild(el('span', null, 'Next: ' + c.workflow.stage.next));
+            spotBody.appendChild(wfb);
+        }
 
         /* appointment details */
         spotBody.appendChild(el('p', 'qr-section-h', 'Appointment Information'));
