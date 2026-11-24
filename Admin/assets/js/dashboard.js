@@ -122,8 +122,8 @@
                     borderWidth: 2.5,
                     fill: true,
                     tension: 0.38,
-                    pointRadius: 4,
-                    pointHoverRadius: 6,
+                    pointRadius: 5,
+                    pointHoverRadius: 7,
                     pointBackgroundColor: '#FFFFFF',
                     pointBorderColor: '#986BC2',
                     pointBorderWidth: 2
@@ -154,12 +154,12 @@
                     }
                 },
                 scales: {
-                    x: { grid: { display: false }, ticks: { color: '#85877F', font: { size: 11 } }, border: { color: '#E5E2DA' } },
+                    x: { grid: { display: false }, ticks: { color: '#5E4C73', padding: 8, font: { size: 12 } }, border: { color: '#E7C2D8' } },
                     y: {
                         beginAtZero: true,
                         suggestedMax: maxVal + 1,
-                        ticks: { color: '#85877F', precision: 0, stepSize: maxVal > 8 ? undefined : 1, font: { size: 11 } },
-                        grid: { color: 'rgba(152, 107, 194, .15)' },
+                        ticks: { color: '#5E4C73', precision: 0, padding: 10, maxTicksLimit: 6, stepSize: maxVal > 8 ? undefined : 1, font: { size: 12 } },
+                        grid: { color: 'rgba(152, 107, 194, .18)' },
                         border: { display: false }
                     }
                 }

@@ -53,6 +53,7 @@ $chartPayload = [
     'values' => $trend['values'],
 ];
 
+$extraStyles = [url('/assets/css/dashboard-refine.css') . '?v=' . (string)@filemtime(__DIR__ . '/assets/css/dashboard-refine.css')];
 $pageTitle = 'Dashboard Overview';
 $crumb     = 'Dashboard';
 require __DIR__ . '/includes/header.php';
