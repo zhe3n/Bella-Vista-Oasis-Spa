@@ -271,6 +271,36 @@ function appt_delete(PDO $pdo, int $id): array
     return ['ok' => true, 'message' => 'Appointment ' . appt_code($id) . ' deleted permanently.'];
 }
 
+/**
+ * Appointment Status cell: exactly one badge, driven only by appointment_status.
+ * The optional note under it is workflow guidance for open bookings; payment
+ * information is never mixed in (it has its own column).
+ */
+function appt_status_cell(string $status, array $smap, ?array $wf): string
+{
+    $label = $smap[$status] ?? ucwords(str_replace('_', ' ', $status));
+    $class = isset($smap[$status]) ? 'st-' . $status : 'st-other';
+    $html  = '<span class="badge ' . e($class) . '">' . e($label) . '</span>';
+
+    $note = '';
+    $tip  = '';
+    if ($status === 'pending') {
+        $note = 'Awaiting admin review';
+        $tip  = 'Confirm or reject this booking.';
+    } elseif ($status === 'confirmed' && $wf) {
+        $stage = (string)($wf['stage']['label'] ?? '');
+        $key   = (string)($wf['stage']['key'] ?? '');
+        if ($stage !== '' && $key !== 'unknown') {
+            $note = $stage;
+            $tip  = (string)($wf['stage']['next'] ?? '');
+        }
+    }
+    if ($note !== '') {
+        $html .= '<span class="status-note"' . ($tip !== '' ? ' title="' . e($tip) . '"' : '') . '>' . e($note) . '</span>';
+    }
+    return $html;
+}
+
 function appt_render_rows(array $rows, bool $filtered): string
 {
     if (!$rows) {
@@ -305,7 +335,8 @@ function appt_render_rows(array $rows, bool $filtered): string
             ? 'Down ' . peso($downAmt) . ' · Bal ' . peso(max(0, (float)$r['total_amount'] - $downAmt))
             : ($paid > 0 ? 'Received ' . peso($paid) : 'Total ' . peso($r['total_amount']));
         $custName = (string)($r['customer_name'] ?? 'Unknown guest');
-        $therapist = (string)($r['therapist_name'] ?? '—');
+        $therapistRaw = trim((string)($r['therapist_name'] ?? ''));
+        $therapist = $therapistRaw !== '' ? $therapistRaw : '—';
         $tCount = (int)($r['therapist_count'] ?? 0);
         $therapistShown = $tCount > 1 ? $therapist . ' +' . ($tCount - 1) : $therapist;
         ?>
@@ -313,29 +344,36 @@ function appt_render_rows(array $rows, bool $filtered): string
             <td data-label="ID"><span class="appt-id">#<?= e(appt_code($id)) ?></span></td>
             <td data-label="Customer">
                 <span class="cell-main strong"><?= e($custName) ?></span>
-                <?php if ($contact !== ''): ?><span class="cell-sub"><?= e($contact) ?></span><?php endif; ?>
+                <?php if ($contact !== ''): ?><span class="cell-sub" title="<?= e($contact) ?>"><?= e($contact) ?></span><?php endif; ?>
                 <?php if (!empty($r['is_pregnant'])): ?><span class="badge rs-cleaning">Pregnant</span><?php endif; ?>
             </td>
             <td data-label="Service">
                 <span class="cell-main"><?= e((string)($r['service_name'] ?? '—')) ?></span>
-                <span class="cell-sub"><?= max(1, (int)$r['guest_count']) ?> <?= max(1, (int)$r['guest_count']) === 1 ? 'guest' : 'guests' ?> · <?= (int)$r['duration'] ?> min · <?= e(peso($r['total_amount'])) ?></span>
+                <span class="cell-sub"><?= max(1, (int)$r['guest_count']) ?> <?= max(1, (int)$r['guest_count']) === 1 ? 'guest' : 'guests' ?> · <?= (int)$r['duration'] ?> min · <strong class="appt-price"><?= e(peso($r['total_amount'])) ?></strong></span>
             </td>
             <td data-label="Schedule">
                 <span class="cell-main"><?= e(appt_date_label((string)$r['appointment_date'])) ?></span>
                 <span class="cell-sub"><?= e(appt_time_label((string)$r['start_time'])) ?> – <?= e(appt_time_label((string)$r['end_time'])) ?></span>
             </td>
             <td data-label="Therapist">
+                <?php if ($therapistRaw !== ''): ?>
                 <div class="guest-cell">
                     <span class="avatar avatar-sm"><?= e(name_initials($therapist)) ?></span>
                     <span class="cell-main"><?= e($therapistShown) ?></span>
                 </div>
+                <?php else: ?>
+                <div class="guest-cell is-unassigned">
+                    <span class="avatar avatar-sm avatar-empty">—</span>
+                    <span class="cell-main">Unassigned</span>
+                </div>
+                <?php endif; ?>
             </td>
-            <td data-label="Room"><?= e((string)($r['room_name'] ?? '—')) ?></td>
+            <td data-label="Room"><?php $roomName = trim((string)($r['room_name'] ?? '')); ?><?= $roomName !== '' ? '<span class="room-tag">' . e($roomName) . '</span>' : '<span class="cell-sub">—</span>' ?></td>
             <td data-label="Payment">
                 <span class="badge <?= e($psClass) ?>"><?= e($psLabel) ?></span>
                 <span class="cell-sub"><?= e($payNote) ?></span>
             </td>
-            <td data-label="Status"><span class="badge <?= e($stClass) ?>"><?= e($stLabel) ?></span><?= wf_chip_html($wfMap[$id] ?? null) ?></td>
+            <td data-label="Status"><?= appt_status_cell($st, $smap, $wfMap[$id] ?? null) ?></td>
             <td data-label="Actions" class="col-actions">
                 <button type="button" class="row-menu" data-id="<?= $id ?>" data-status="<?= e($st) ?>" data-actions="<?= e($actions) ?>" aria-haspopup="menu" aria-label="Actions for <?= e(appt_code($id)) ?>">
                     <?= icon('dots') ?>

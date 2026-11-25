@@ -32,7 +32,7 @@ $extraStyles  = [url('/assets/css/appointments.css')];
 $footerScripts = [url('/assets/js/appointments.js')];
 require __DIR__ . '/includes/header.php';
 ?>
-<section class="page-head">
+<section class="page-head appt-head">
     <div>
         <h1 class="page-title">Appointment Management</h1>
         <p class="page-sub">Manage spa bookings, monitor appointment statuses, coordinate therapists, and oversee daily guest schedules.</p>
@@ -43,7 +43,7 @@ require __DIR__ . '/includes/header.php';
     </div>
 </section>
 
-<section class="stats stats-5" aria-label="Appointment summary">
+<section class="stats stats-5 appt-stats" aria-label="Appointment summary">
     <article class="stat">
         <div class="stat-top"><span class="label-small">Total Appointments</span><span class="stat-ico"><?= icon('clipboard') ?></span></div>
         <p class="stat-value" data-stat="total"><?= (int)$stats['total'] ?></p>
@@ -71,7 +71,7 @@ require __DIR__ . '/includes/header.php';
     </article>
 </section>
 
-<section class="card card-wide" id="apptCard">
+<section class="card card-wide appt-card" id="apptCard">
     <div class="appt-toolbar">
         <div class="tabs" id="statusTabs" role="tablist" aria-label="Filter by status">
             <?php foreach ($tabs as $key => $label): ?>
@@ -81,7 +81,7 @@ require __DIR__ . '/includes/header.php';
             <?php endforeach; ?>
         </div>
 
-        <div class="filters-row">
+        <div class="filters-row appt-filters">
             <label class="search search-inline">
                 <?= icon('search') ?>
                 <input type="search" id="fSearch" placeholder="Search customer, service or ID" maxlength="100" autocomplete="off" aria-label="Search appointments">

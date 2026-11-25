@@ -1,3 +1,8 @@
+-- FULL UPDATED DATABASE DUMP: Bella Vista Oasis
+-- Includes the original database data, 10 appointments for 2026-11-25,
+-- and corrected Thursday/Saturday opening times (13:00-21:00).
+-- Import into an EMPTY database after backing up any existing database.
+
 -- phpMyAdmin SQL Dump
 -- version 5.2.3
 -- https://www.phpmyadmin.net/
@@ -1266,9 +1271,9 @@ INSERT INTO `spa_operating_hours` (`id`, `day_of_week`, `opening_time`, `closing
 (1, 1, '13:00:00', '21:00:00', 1, '2026-11-19 21:16:17'),
 (2, 2, '13:00:00', '21:00:00', 1, '2026-11-19 21:16:17'),
 (3, 3, '13:00:00', '21:00:00', 1, '2026-11-19 21:16:17'),
-(4, 4, '01:00:00', '21:00:00', 1, '2026-11-19 21:16:17'),
+(4, 4, '13:00:00', '21:00:00', 1, '2026-11-25 00:00:00'),
 (5, 5, '13:00:00', '21:00:00', 1, '2026-11-19 21:16:17'),
-(6, 6, '01:00:00', '21:00:00', 1, '2026-11-19 21:16:17'),
+(6, 6, '13:00:00', '21:00:00', 1, '2026-11-25 00:00:00'),
 (7, 7, '13:00:00', '21:00:00', 1, '2026-11-19 21:16:17');
 
 -- --------------------------------------------------------
@@ -1752,7 +1757,7 @@ ALTER TABLE `admin_audit_log`
 -- AUTO_INCREMENT for table `appointments`
 --
 ALTER TABLE `appointments`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=67;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=77;
 
 --
 -- AUTO_INCREMENT for table `appointment_charges`
@@ -2084,6 +2089,25 @@ ALTER TABLE `therapist_leaves`
 --
 ALTER TABLE `therapist_shifts`
   ADD CONSTRAINT `fk_shift_therapist` FOREIGN KEY (`therapist_id`) REFERENCES `therapists` (`id`) ON DELETE CASCADE;
+
+
+-- --------------------------------------------------------
+-- Added demo appointments for Wednesday, November 25, 2026
+-- Appointment records only; no payment, waiver, check-in, or other records added.
+
+INSERT INTO `appointments`
+(`id`, `customer_id`, `service_id`, `room_id`, `therapist_id`, `appointment_date`, `start_time`, `end_time`, `appointment_status`, `payment_status`, `total_amount`, `guest_count`, `extra_person_fee`, `downpayment_amount`, `health_conditions`, `health_injuries`, `is_pregnant`, `cancelled_at`, `cancellation_forfeited`, `membership_discount`, `payment_choice`, `payment_choice_at`) VALUES
+(67, 1, 6, 11, NULL, '2026-11-25', '13:00:00', '14:00:00', 'confirmed', 'pending', 699.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, 'pay_at_spa', NULL),
+(68, 3, 7, 12, NULL, '2026-11-25', '13:00:00', '14:00:00', 'pending', 'pending', 899.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, 'pay_at_spa', NULL),
+(69, 4, 8, 14, NULL, '2026-11-25', '13:00:00', '14:30:00', 'confirmed', 'pending', 999.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, 'pay_at_spa', NULL),
+(70, 8, 11, 16, NULL, '2026-11-25', '13:00:00', '13:45:00', 'pending', 'pending', 499.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, 'pay_at_spa', NULL),
+(71, 5, 6, 11, NULL, '2026-11-25', '14:30:00', '15:30:00', 'confirmed', 'pending', 699.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, 'pay_at_spa', NULL),
+(72, 6, 7, 12, NULL, '2026-11-25', '14:30:00', '15:30:00', 'confirmed', 'pending', 899.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, 'pay_at_spa', NULL),
+(73, 7, 8, 14, NULL, '2026-11-25', '15:00:00', '16:30:00', 'pending', 'pending', 999.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, 'pay_at_spa', NULL),
+(74, 9, 6, 11, NULL, '2026-11-25', '16:00:00', '17:00:00', 'confirmed', 'pending', 699.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, 'pay_at_spa', NULL),
+(75, 10, 7, 12, NULL, '2026-11-25', '16:00:00', '17:00:00', 'pending', 'pending', 899.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, 'pay_at_spa', NULL),
+(76, 2, 6, 11, NULL, '2026-11-25', '17:30:00', '18:30:00', 'confirmed', 'pending', 699.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, 'pay_at_spa', NULL);
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

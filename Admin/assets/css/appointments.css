@@ -76,7 +76,7 @@
   color: var(--cream);
 }
 .tab.is-active .count {
-  background: rgba(250,245,240, 0.16);
+  background: rgba(250, 245, 240, 0.16);
   color: var(--cream);
 }
 
@@ -97,7 +97,7 @@
 }
 .ctl:focus {
   border-color: var(--sage);
-  box-shadow: 0 0 0 3px rgba(196,154,148, 0.25);
+  box-shadow: 0 0 0 3px rgba(196, 154, 148, 0.25);
 }
 .ctl-sm {
   padding: 6px 8px;
@@ -192,7 +192,7 @@
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: 0 14px 40px rgba(91,77,102, 0.16);
+  box-shadow: 0 14px 40px rgba(91, 77, 102, 0.16);
 }
 .row-menu-pop .dd-item {
   font-size: 13px;
@@ -403,5 +403,676 @@
 @media (max-width: 380px) {
   .stats-5 {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Appointment Management — desktop UI refinement
+   Scoped to this page (.appt-*) and desktop widths only. Selectors are
+   prefixed with "body.dash-body .content" so they win over the shared
+   admin-consistency / admin-layout layers without touching them.
+   Palette: Royal Purple #986BC2, Orchid Pink #E18BB9, Soft Lavender #C5A0DD,
+   Blush Pink #F4BED5, Pearl White #FFF7FC, Champagne Gold #E7C68F.
+   ========================================================================== */
+@media (min-width: 1101px) {
+  body.dash-body .content {
+    --ap-line: rgba(244, 190, 213, 0.6);
+    --ap-purple-deep: #5b3a86;
+    --ap-ctl-h: 40px;
+  }
+
+  /* ---------- 1. Page header ---------- */
+  body.dash-body .content > .page-head.appt-head {
+    align-items: center;
+    gap: 16px 32px;
+    padding: 20px 28px;
+  }
+  body.dash-body .content > .page-head.appt-head > div:first-child {
+    flex: 1 1 0;
+    min-width: 320px;
+  }
+  body.dash-body .content .appt-head .page-title {
+    font-size: 32px;
+    line-height: 1.1;
+  }
+  body.dash-body .content .appt-head .page-sub {
+    margin-top: 6px;
+    max-width: 62ch;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  body.dash-body .content .appt-head .page-actions {
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
+  body.dash-body .content .appt-head .page-actions .btn {
+    height: var(--ap-ctl-h);
+    padding: 0 18px;
+    gap: 8px;
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  body.dash-body .content .appt-head .page-actions .btn-soft {
+    background: var(--white);
+    color: var(--ap-purple-deep);
+    border: 1px solid var(--blush);
+    box-shadow: 0 1px 2px rgba(152, 107, 194, 0.08);
+  }
+  body.dash-body .content .appt-head .page-actions .btn-soft:hover {
+    background: var(--pearl);
+    border-color: var(--pink);
+  }
+  body.dash-body .content .appt-head .page-actions .btn-primary {
+    background: linear-gradient(135deg, var(--purple), var(--pink));
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(152, 107, 194, 0.28);
+  }
+  body.dash-body .content .appt-head .page-actions .btn-primary:hover {
+    filter: brightness(1.05);
+    box-shadow: 0 8px 20px rgba(152, 107, 194, 0.34);
+  }
+
+  /* ---------- 2. KPI cards ---------- */
+  body.dash-body .content .stats.stats-5.appt-stats {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+  }
+  body.dash-body .content .stats.stats-5 > .stat {
+    padding: 18px 20px 16px;
+    gap: 0;
+  }
+  body.dash-body .content .stats.stats-5 > .stat .stat-top {
+    align-items: center;
+    min-height: 34px;
+    gap: 12px;
+  }
+  body.dash-body .content .stats.stats-5 > .stat .stat-top .label-small {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    line-height: 1.35;
+    text-transform: uppercase;
+    color: var(--gray);
+  }
+  body.dash-body .content .stats.stats-5 > .stat .stat-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--pearl);
+    border: 1px solid var(--ap-line);
+    color: var(--purple);
+  }
+  body.dash-body .content .stats.stats-5 > .stat .stat-ico .ico {
+    width: 17px;
+    height: 17px;
+  }
+  body.dash-body .content .stats.stats-5 > .stat .stat-value {
+    display: block;
+    min-height: 0;
+    margin: 14px 0 8px;
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1.05;
+    color: var(--ink);
+    font-variant-numeric: lining-nums tabular-nums;
+    white-space: nowrap;
+  }
+  body.dash-body .content .stats.stats-5 > .stat .stat-value.stat-money {
+    font-size: 26px;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.dash-body .content .stats.stats-5 > .stat .stat-note {
+    margin-top: auto;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--gray);
+  }
+  /* Pending Bookings keeps its highlight, now in champagne */
+  body.dash-body .content .stats.stats-5 > .stat.stat-hl {
+    border-color: var(--champagne);
+    background: linear-gradient(180deg, #fffdf8 0%, #ffffff 100%);
+  }
+  body.dash-body .content .stats.stats-5 > .stat.stat-hl .stat-ico {
+    background: rgba(231, 198, 143, 0.28);
+    border-color: rgba(231, 198, 143, 0.7);
+    color: #8a5f14;
+  }
+
+  /* ---------- 3. Filters and status tabs ---------- */
+  body.dash-body .content .appt-card .appt-toolbar {
+    padding: 20px 24px 18px;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  body.dash-body .content .appt-card .tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    background: var(--pearl);
+    border: 1px solid var(--ap-line);
+    border-radius: 13px;
+  }
+  body.dash-body .content .appt-card .tab {
+    height: 36px;
+    padding: 0 14px;
+    gap: 8px;
+    border: 0;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gray);
+    transition:
+      background 0.16s,
+      color 0.16s,
+      box-shadow 0.16s;
+  }
+  body.dash-body .content .appt-card .tab .count {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--white);
+    border: 1px solid var(--ap-line);
+    color: var(--ap-purple-deep);
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  body.dash-body .content .appt-card .tab:hover {
+    background: var(--white);
+    color: var(--ap-purple-deep);
+  }
+  body.dash-body .content .appt-card .tab.is-active {
+    background: linear-gradient(135deg, var(--purple), var(--pink));
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(152, 107, 194, 0.28);
+  }
+  body.dash-body .content .appt-card .tab.is-active .count {
+    background: rgba(255, 255, 255, 0.24);
+    border-color: transparent;
+    color: #fff;
+  }
+
+  body.dash-body .content .appt-card .filters-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+  }
+  body.dash-body .content .appt-card .filters-row .search-inline {
+    flex: 1 1 280px;
+    width: auto;
+    min-width: 220px;
+    max-width: 340px;
+    height: var(--ap-ctl-h);
+    min-height: var(--ap-ctl-h);
+    padding: 0 14px;
+    border-radius: 11px;
+    border-color: var(--blush);
+  }
+  body.dash-body
+    .content
+    .appt-card
+    .filters-row
+    .search-inline
+    input:focus-visible {
+    outline: 0;
+  }
+  body.dash-body .content .appt-card .filters-row .search-inline:focus-within {
+    border-color: var(--pink);
+    box-shadow: 0 0 0 3px rgba(225, 139, 185, 0.22);
+  }
+  body.dash-body .content .appt-card .filters-row .ctl {
+    flex: 0 1 180px;
+    height: var(--ap-ctl-h);
+    padding: 0 12px;
+    border: 1px solid var(--blush);
+    border-radius: 11px;
+    background-color: var(--white);
+    font-size: 13px;
+    color: var(--ink);
+  }
+  body.dash-body .content .appt-card .filters-row input[type="date"].ctl {
+    flex: 0 0 160px;
+  }
+  body.dash-body .content .appt-card .filters-row select.ctl,
+  body.dash-body .content .appt-card .per-page select.ctl {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23986BC2' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+  }
+  body.dash-body .content .appt-card .filters-row .ctl:hover {
+    border-color: var(--lavender);
+  }
+  body.dash-body .content .appt-card .filters-row .ctl:focus {
+    border-color: var(--pink);
+    box-shadow: 0 0 0 3px rgba(225, 139, 185, 0.22);
+  }
+  body.dash-body .content .appt-card .filters-row #fReset {
+    margin-left: auto;
+    height: var(--ap-ctl-h);
+    padding: 0 16px;
+    border-radius: 11px;
+    border: 1px solid var(--blush);
+    background: var(--white);
+    color: var(--ap-purple-deep);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  body.dash-body .content .appt-card .filters-row #fReset:hover {
+    background: var(--pearl);
+    border-color: var(--pink);
+  }
+
+  /* ---------- 4. Appointment table ---------- */
+  body.dash-body .content .appt-card .table-wrap {
+    border-top: 1px solid var(--ap-line);
+  }
+  body.dash-body .content .appt-card .appt-table {
+    width: 100%;
+    min-width: 1000px;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  body.dash-body .content .appt-card .appt-table th {
+    padding: 14px 12px;
+    background: var(--pearl);
+    border-bottom: 1px solid var(--blush);
+    color: var(--ap-purple-deep);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: normal;
+    vertical-align: middle;
+  }
+  body.dash-body .content .appt-card .appt-table td {
+    padding: 16px 12px;
+    border-bottom: 1px solid var(--ap-line);
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--ink);
+    vertical-align: middle;
+    text-align: left;
+  }
+  body.dash-body .content .appt-card .appt-table th:first-child,
+  body.dash-body .content .appt-card .appt-table td:first-child {
+    padding-left: 24px;
+  }
+  body.dash-body .content .appt-card .appt-table th:last-child,
+  body.dash-body .content .appt-card .appt-table td:last-child {
+    padding-right: 24px;
+  }
+  body.dash-body .content .appt-card .appt-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  body.dash-body .content .appt-card .appt-table tbody tr {
+    transition: background 0.14s;
+  }
+  body.dash-body .content .appt-card .appt-table tbody tr:hover {
+    background: #fff5fa;
+  }
+
+  /* column widths (hints; the table still sizes to content) */
+  body.dash-body .content .appt-card .appt-table th:nth-child(1) {
+    width: 10.8%;
+  }
+  body.dash-body .content .appt-card .appt-table th:nth-child(2) {
+    width: 14.4%;
+  }
+  body.dash-body .content .appt-card .appt-table th:nth-child(3) {
+    width: 13.5%;
+  }
+  body.dash-body .content .appt-card .appt-table th:nth-child(4) {
+    width: 11.4%;
+  }
+  body.dash-body .content .appt-card .appt-table th:nth-child(5) {
+    width: 12.2%;
+  }
+  body.dash-body .content .appt-card .appt-table th:nth-child(6) {
+    width: 7.5%;
+  }
+  body.dash-body .content .appt-card .appt-table th:nth-child(7) {
+    width: 11.6%;
+  }
+  body.dash-body .content .appt-card .appt-table th:nth-child(8) {
+    width: 12.5%;
+  }
+  body.dash-body .content .appt-card .appt-table th:nth-child(9) {
+    width: 5.8%;
+  }
+
+  /* cell typography */
+  body.dash-body .content .appt-card .appt-table .appt-id {
+    display: inline-block;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--ap-purple-deep);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  body.dash-body .content .appt-card .appt-table .cell-main {
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+  body.dash-body .content .appt-card .appt-table .cell-main.strong {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  body.dash-body .content .appt-card .appt-table .cell-sub {
+    margin-top: 3px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--gray);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  body.dash-body
+    .content
+    .appt-card
+    .appt-table
+    td[data-label="Customer"]
+    .cell-sub {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  body.dash-body
+    .content
+    .appt-card
+    .appt-table
+    td[data-label="Customer"]
+    .badge {
+    margin-top: 5px;
+  }
+  body.dash-body .content .appt-card .appt-table .appt-price {
+    font-weight: 600;
+    color: var(--ap-purple-deep);
+  }
+  body.dash-body .content .appt-card .appt-table td[data-label="Schedule"] {
+    white-space: nowrap;
+  }
+  body.dash-body
+    .content
+    .appt-card
+    .appt-table
+    td[data-label="Schedule"]
+    .cell-main {
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  /* therapist */
+  body.dash-body .content .appt-card .appt-table .guest-cell {
+    gap: 10px;
+  }
+  body.dash-body .content .appt-card .appt-table .avatar-sm {
+    width: 30px;
+    height: 30px;
+    background: linear-gradient(135deg, var(--blush), var(--lavender));
+    border: 0;
+    color: var(--ap-purple-deep);
+    font-size: 10.5px;
+  }
+  body.dash-body .content .appt-card .appt-table .avatar-sm.avatar-empty {
+    background: transparent;
+    border: 1px dashed var(--lavender);
+    color: var(--lavender);
+  }
+  body.dash-body
+    .content
+    .appt-card
+    .appt-table
+    .guest-cell.is-unassigned
+    .cell-main {
+    color: var(--gray);
+    font-style: italic;
+    font-weight: 400;
+  }
+
+  /* room */
+  body.dash-body .content .appt-card .appt-table .room-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--blush);
+    border-radius: 8px;
+    background: var(--pearl);
+    color: var(--ap-purple-deep);
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* badges: one shape for payment + appointment status */
+  body.dash-body .content .appt-card .appt-table .badge:not(.rs-cleaning) {
+    height: 26px;
+    padding: 0 11px 0 10px;
+    gap: 7px;
+    border: 1px solid transparent;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  body.dash-body
+    .content
+    .appt-card
+    .appt-table
+    .badge:not(.rs-cleaning)::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
+  body.dash-body .content .appt-card .appt-table .badge.rs-cleaning {
+    height: 22px;
+    padding: 0 9px;
+    border: 1px solid rgba(231, 198, 143, 0.7);
+    font-size: 10.5px;
+  }
+  /* appointment status: one badge, one colour per status (table + detail modal) */
+  body.dash-body .content .appt-card .appt-table .st-pending,
+  body.dash-body .content #detailModal .detail-badges .st-pending {
+    background: #fff1d6;
+    border-color: #f0d08a;
+    color: #8a5a00;
+  }
+  body.dash-body .content .appt-card .appt-table .st-confirmed,
+  body.dash-body .content #detailModal .detail-badges .st-confirmed {
+    background: #e6effb;
+    border-color: #bcd3f2;
+    color: #2f5e9e;
+  }
+  body.dash-body .content .appt-card .appt-table .st-completed,
+  body.dash-body .content #detailModal .detail-badges .st-completed {
+    background: #e3f1e8;
+    border-color: #b6d9c4;
+    color: #2e6b49;
+  }
+  body.dash-body .content .appt-card .appt-table .st-cancelled,
+  body.dash-body .content #detailModal .detail-badges .st-cancelled {
+    background: rgba(244, 190, 213, 0.45);
+    border-color: #f4bed5;
+    color: #a02a5e;
+  }
+  body.dash-body .content .appt-card .appt-table .st-no_show,
+  body.dash-body .content #detailModal .detail-badges .st-no_show {
+    background: #efeff2;
+    border-color: #d5d5dc;
+    color: #5f5f6b;
+  }
+  body.dash-body .content .appt-card .appt-table .st-other,
+  body.dash-body .content #detailModal .detail-badges .st-other {
+    background: var(--pearl);
+    border-color: var(--blush);
+    color: var(--gray);
+  }
+  body.dash-body .content #detailModal .detail-badges .badge {
+    border: 1px solid transparent;
+  }
+  body.dash-body .content .appt-card .appt-table .status-note {
+    display: block;
+    margin-top: 6px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--gray);
+  }
+  /* payment status */
+  body.dash-body .content .appt-card .appt-table .pay-paid {
+    background: rgba(152, 107, 194, 0.16);
+    border-color: rgba(152, 107, 194, 0.45);
+    color: var(--ap-purple-deep);
+  }
+  body.dash-body .content .appt-card .appt-table .pay-deposit {
+    background: rgba(231, 198, 143, 0.28);
+    border-color: rgba(231, 198, 143, 0.75);
+    color: #7a4e14;
+  }
+  body.dash-body .content .appt-card .appt-table .pay-pending {
+    background: var(--pearl);
+    border-color: var(--blush);
+    color: var(--gray);
+  }
+  body.dash-body .content .appt-card .appt-table .pay-refunded {
+    background: rgba(244, 190, 213, 0.45);
+    border-color: var(--blush);
+    color: #a02a5e;
+  }
+  body.dash-body .content .appt-card .appt-table .pay-other {
+    background: var(--pearl);
+    border-color: var(--blush);
+    color: var(--gray);
+  }
+  body.dash-body
+    .content
+    .appt-card
+    .appt-table
+    td[data-label="Payment"]
+    .cell-sub {
+    margin-top: 5px;
+  }
+
+  /* actions menu */
+  body.dash-body .content .appt-card .appt-table th.col-actions,
+  body.dash-body .content .appt-card .appt-table td.col-actions {
+    text-align: center;
+    padding-left: 8px;
+    padding-right: 12px;
+  }
+  body.dash-body .content .appt-card .appt-table .row-menu {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--ap-line);
+    border-radius: 10px;
+    background: var(--white);
+    color: var(--purple);
+    transition:
+      background 0.14s,
+      border-color 0.14s;
+  }
+  body.dash-body .content .appt-card .appt-table .row-menu:hover,
+  body.dash-body .content .appt-card .appt-table .row-menu.is-open {
+    background: var(--pearl);
+    border-color: var(--pink);
+    color: var(--ap-purple-deep);
+  }
+  body.dash-body .content .appt-card .appt-table .empty-row td {
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--gray);
+  }
+
+  /* ---------- 5. Pagination ---------- */
+  body.dash-body .content .appt-card .table-foot {
+    padding: 16px 24px;
+    gap: 16px;
+    border-top: 1px solid var(--ap-line);
+    background: var(--pearl);
+    border-radius: 0 0 16px 16px;
+    font-size: 13px;
+    color: var(--gray);
+  }
+  body.dash-body .content .appt-card .table-foot #apptSummary {
+    margin: 0;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  body.dash-body .content .appt-card .foot-right {
+    flex-wrap: nowrap;
+    gap: 20px;
+  }
+  body.dash-body .content .appt-card .per-page {
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--gray);
+  }
+  body.dash-body .content .appt-card .per-page select.ctl {
+    height: 34px;
+    padding: 0 30px 0 12px;
+    border: 1px solid var(--blush);
+    border-radius: 9px;
+    background-color: var(--white);
+    font-size: 12.5px;
+    color: var(--ink);
+  }
+  body.dash-body .content .appt-card .pager {
+    gap: 6px;
+  }
+  body.dash-body .content .appt-card .pager .pg {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--blush);
+    border-radius: 9px;
+    background: var(--white);
+    color: var(--ap-purple-deep);
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: lining-nums tabular-nums;
+    transition:
+      background 0.14s,
+      border-color 0.14s,
+      color 0.14s;
+  }
+  body.dash-body .content .appt-card .pager .pg[aria-label="Previous page"],
+  body.dash-body .content .appt-card .pager .pg[aria-label="Next page"] {
+    min-width: 84px;
+    padding: 0 14px;
+    font-weight: 500;
+  }
+  body.dash-body .content .appt-card .pager .pg:hover:not(:disabled) {
+    background: var(--pearl);
+    border-color: var(--pink);
+  }
+  body.dash-body .content .appt-card .pager .pg.is-active {
+    background: linear-gradient(135deg, var(--purple), var(--pink));
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(152, 107, 194, 0.28);
+  }
+  body.dash-body .content .appt-card .pager .pg:disabled {
+    opacity: 0.45;
+    background: var(--white);
+    cursor: not-allowed;
   }
 }
