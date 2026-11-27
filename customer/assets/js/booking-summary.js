@@ -12,7 +12,7 @@
   BV.price = function () {
     var svc = BV.selectedService();
     if (!svc) return null;
-    var g = parseInt($('bkGuests').value, 10) || +svc.dataset.base;
+    var g = +svc.dataset.base || 1;
     var base = parseFloat(svc.dataset.price) || 0;
     var fee = parseFloat(svc.dataset.extra) || 0;
     var extraGuests = fee > 0 ? Math.max(0, g - (+svc.dataset.base)) : 0;
@@ -29,7 +29,7 @@
   BV.therapistsNeeded = function () {
     var svc = BV.selectedService();
     if (!svc || svc.dataset.perguest !== '1') return 1;
-    return Math.max(1, parseInt($('bkGuests').value, 10) || +svc.dataset.base || 1);
+    return Math.max(1, +svc.dataset.base || 1);
   };
 
   function syncTherapists() {

@@ -3,7 +3,7 @@
   var BV = window.BV = window.BV || {};
   function $(id) { return document.getElementById(id); }
   var pick = $('bkPick'), list = $('bkSvcList'), search = $('bkSvcSearch'), empty = $('bkSvcEmpty');
-  var card = $('bkSelCard'), guests = $('bkGuests'), room = $('bkRoom');
+  var card = $('bkSelCard'), room = $('bkRoom');
   if (!pick || !list || !card) return;
 
   function peso(n) { return BV.peso ? BV.peso(n) : '₱' + Number(n).toFixed(2); }
@@ -26,11 +26,10 @@
     var note = $('bkGuestNote'), r = document.querySelector('input[name="service_id"]:checked');
     if (!note) return;
     if (!r) { note.hidden = true; return; }
-    var base = parseInt(r.dataset.base, 10) || 1, extra = parseFloat(r.dataset.extra) || 0, g = parseInt(guests.value, 10) || base;
-    var txt = 'Allowed: ' + r.dataset.min + (r.dataset.min === r.dataset.max ? '' : '–' + r.dataset.max) + ' guest(s).';
+    var base = parseInt(r.dataset.base, 10) || 1, extra = parseFloat(r.dataset.extra) || 0;
+    var txt = 'This treatment is for ' + base + ' guest' + (base > 1 ? 's' : '') + '.';
     if (extra > 0) {
-      txt += ' Includes ' + base + '; ' + peso(extra) + ' per extra guest.';
-      if (g > base) txt += ' Extra charge now: ' + peso((g - base) * extra) + '.';
+      txt += ' Additional guests at ' + peso(extra) + ' each (maximum ' + r.dataset.max + ' total).';
     }
     note.textContent = txt;
     note.hidden = false;
@@ -48,7 +47,6 @@
 
   search.addEventListener('input', filterList);
   list.addEventListener('change', function () { renderCard(); guestNote(); });
-  guests.addEventListener('change', guestNote);
   $('bkSelChange').addEventListener('click', function () {
     pick.classList.remove('is-chosen');
     search.value = ''; filterList(); search.focus();
@@ -72,7 +70,7 @@
     rs.hidden = shownRooms().length <= 8;
     if (rs.hidden) rs.value = '';
   }
-  [guests, room].forEach(function (el) { el.addEventListener('change', function () { setTimeout(syncRoomSearch, 0); }); });
+  room.addEventListener('change', function () { setTimeout(syncRoomSearch, 0); });
   list.addEventListener('change', function () { setTimeout(syncRoomSearch, 0); });
 
   renderCard(); guestNote(); syncRoomSearch();

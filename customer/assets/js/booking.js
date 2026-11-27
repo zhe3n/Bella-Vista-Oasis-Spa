@@ -102,21 +102,9 @@
 
         guests.innerHTML = '';
 
-        var placeholder = document.createElement('option');
-
-        placeholder.value = '';
-
-        placeholder.textContent = svc
-            ? 'Choose number of guests'
-            : 'Select a treatment first';
-
-        placeholder.disabled = !!svc;
-        placeholder.selected = true;
-
-        guests.appendChild(placeholder);
-
         if (!svc) {
 
+            guests.value = '';
             guests.disabled = true;
 
             [].slice.call(roomSel.options).forEach(function (o) {
@@ -152,31 +140,9 @@
             base = min;
         }
 
-        guests.disabled = false;
-
-        for (var g = min; g <= max; g++) {
-
-            var option = document.createElement('option');
-
-            option.value = String(g);
-
-            option.textContent =
-                g + (g === 1 ? ' guest' : ' guests') +
-                (extra > 0 && g > base
-                    ? ' (extra fee)'
-                    : '');
-
-            guests.appendChild(option);
-        }
-
-        var requested = parseInt(keepGuests, 10);
-
-        guests.value =
-            Number.isFinite(requested) &&
-            requested >= min &&
-            requested <= max
-                ? String(requested)
-                : String(base);
+        // Auto-set guest count to base capacity (no manual dropdown)
+        guests.value = String(base);
+        guests.disabled = true;
 
         filterRooms();
 
@@ -500,22 +466,11 @@
             });
         });
 
-    [guests, roomSel, therapist].forEach(function (el) {
+    [roomSel, therapist].forEach(function (el) {
 
         el.addEventListener('change', function () {
 
             BV.steps.message(2, '');
-
-            if (el === guests) {
-
-                filterRooms();
-
-                clearSlot();
-
-                loadUnavailable();
-
-                loadSlots();
-            }
 
             BV.summary();
         });

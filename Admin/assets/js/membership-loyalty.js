@@ -315,7 +315,7 @@
             meta.push(r.quantity === null ? 'Unlimited stock' : num(r.quantity) + ' left');
             if (r.max_member !== null) { meta.push('Limit ' + r.max_member + ' per member'); }
             if (r.until) { meta.push('Until ' + dateLabel(r.until)); }
-            b.appendChild(el('p', 'cell-sub', meta.join(' · ')));
+            b.appendChild(el('p', 'reward-meta', meta.join(' · ')));
             var av = rewardAvail(r);
             var row = el('div', 'reward-foot');
             var badge = el('span', 'ml-badge is-' + av.cls);

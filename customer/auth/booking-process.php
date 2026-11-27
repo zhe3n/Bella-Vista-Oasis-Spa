@@ -41,13 +41,11 @@ if ($serviceId < 1) booking_fail('Choose a treatment first.', '/book-appointment
 
 $date = trim((string)($_POST['date'] ?? ''));
 $start = trim((string)($_POST['start'] ?? ''));
-$guestsRaw = trim((string)($_POST['guests'] ?? ''));
 
 $d = DateTime::createFromFormat('Y-m-d', $date);
 if (!$d || $d->format('Y-m-d') !== $date) booking_fail('Choose a valid date.', $back);
 if (!preg_match('/^(\d{2}):(\d{2})(?::\d{2})?$/', $start, $tm) || (int)$tm[1] > 23 || (int)$tm[2] > 59) booking_fail('Choose a time slot.', $back);
 $start = $tm[1] . ':' . $tm[2] . ':00';
-if ($guestsRaw !== '' && !ctype_digit($guestsRaw)) booking_fail('Enter a valid number of guests.', $back);
 
 $therapistRaw = trim((string)($_POST['therapist_id'] ?? ''));
 $roomRaw = trim((string)($_POST['room_id'] ?? ''));

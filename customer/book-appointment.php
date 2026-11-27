@@ -165,8 +165,8 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                             <div class="bk-selcard-foot"><span id="bkSelMeta"></span><button type="button" class="bk-link" id="bkSelChange">Change treatment</button></div>
                         </div>
                     </div>
+                    <input type="hidden" id="bkGuests" name="guests" value="">
                     <div class="bk-grid2">
-                        <div class="bk-field"><label for="bkGuests">Number of Guests</label><select id="bkGuests" name="guests"></select><small class="bk-field-note" id="bkGuestNote" hidden></small></div>
                         <div class="bk-field"><label for="bkRoom">Preferred Chamber</label>
                             <select id="bkRoom" name="room_id">
                                 <option value="">Best available chamber</option>

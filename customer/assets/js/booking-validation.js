@@ -17,7 +17,8 @@
     2: function () {
       var svc = BV.selectedService();
       if (!svc) return 'Choose a treatment to continue.';
-      var g = parseInt(val('bkGuests'), 10);
+      // Guest count is auto-set to base capacity, no manual selection
+      var g = +svc.dataset.base || 1;
       if (!g || g < +svc.dataset.min || g > +svc.dataset.max) return 'Choose a valid number of guests for this treatment.';
       return '';
     },

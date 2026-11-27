@@ -1136,8 +1136,9 @@
 /* Reward cards */
 .reward-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+  align-items: stretch;
 }
 .reward-card {
   display: flex;
@@ -1147,10 +1148,11 @@
   border-radius: 16px;
   overflow: hidden;
   box-shadow: var(--shadow);
+  min-height: 380px;
 }
 .reward-img {
   position: relative;
-  height: 132px;
+  height: 140px;
   background: linear-gradient(135deg, var(--lavender), var(--blush));
   display: flex;
   align-items: center;
@@ -1187,20 +1189,27 @@
   gap: 6px;
   padding: 14px 16px 16px;
   flex: 1;
+  min-height: 0;
 }
 .reward-name {
   margin: 0;
   font-family: var(--serif);
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 600;
   color: var(--ink);
-  line-height: 1.15;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 .reward-desc {
   margin: 0;
   font-size: 13px;
   color: var(--gray);
   line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .reward-points {
   margin: 4px 0 0;
@@ -1212,6 +1221,14 @@
   color: var(--purple);
   margin-right: 2px;
 }
+.reward-meta {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--gray);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .reward-foot {
   display: flex;
   align-items: center;
@@ -1220,6 +1237,7 @@
   margin-top: auto;
   padding-top: 10px;
   border-top: 1px dashed var(--border);
+  flex-wrap: wrap;
 }
 .rw-thumb {
   width: 44px;

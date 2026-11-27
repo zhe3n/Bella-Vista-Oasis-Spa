@@ -15,7 +15,6 @@
   var dateMsg = document.getElementById('bkDateMsg');
   var slotsBox = document.getElementById('bkSlots');
   var startInput = document.getElementById('bkStart');
-  var guestsInput = document.getElementById('bkGuests');
   var submit = document.getElementById('bkSubmit');
   var sumDate = document.getElementById('sumDate');
   var sumTime = document.getElementById('sumTime');
@@ -42,7 +41,7 @@
   }
 
   function updateSummary() {
-    var g = parseInt(guestsInput.value, 10) || base;
+    var g = base;
     var total = price + (extra > 0 && g > base ? (g - base) * extra : 0);
     sumGuests.textContent = g;
     sumTotal.textContent = peso(total);
@@ -161,7 +160,6 @@
   }
 
   dateInput.addEventListener('change', function () { if (dateInput.value) selectDate(dateInput.value); });
-  guestsInput.addEventListener('change', updateSummary);
 
   form.addEventListener('submit', function (e) {
     var ok = dateInput.value && startInput.value &&
