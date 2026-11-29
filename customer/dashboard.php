@@ -7,6 +7,9 @@ $pdo = db();
 $cid = (int)$currentCustomer['id'];
 $first = explode(' ', trim((string)$currentCustomer['full_name']))[0];
 
+// Auto-enroll customer if they don't have a membership yet
+cl_enroll_entry($pdo, $cid);
+
 $member = cl_member($pdo, $cid);
 $tiers = cl_tiers($pdo);
 $tier = ($member && $member['tier_id'] && isset($tiers[$member['tier_id']])) ? $tiers[$member['tier_id']] : null;

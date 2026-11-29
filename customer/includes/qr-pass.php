@@ -14,18 +14,34 @@ function qrp_load(PDO $pdo, int $customerId, int $id): ?array
     $st = $pdo->prepare(
         'SELECT a.id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status, a.total_amount,
                 a.guest_count, a.membership_discount, s.service_name, s.duration, r.room_name, r.room_type,
-                t.full_name AS therapist, t.specialization, c.full_name AS customer, c.membership_code,
+                c.full_name AS customer, c.membership_code,
                 (SELECT MAX(k.checked_in_at) FROM appointment_checkins k WHERE k.appointment_id = a.id AND k.checkin_status = \'checked_in\') AS checked_in_at
          FROM appointments a
          JOIN services s ON s.id = a.service_id
          JOIN customers c ON c.id = a.customer_id
          LEFT JOIN rooms r ON r.id = a.room_id
-         LEFT JOIN therapists t ON t.id = a.therapist_id
          WHERE a.id = ? AND a.customer_id = ?'
     );
     $st->execute([$id, $customerId]);
     $a = $st->fetch();
-    return $a ?: null;
+    if (!$a) return null;
+
+    // Get assigned therapists from appointment_therapists table
+    $tgSlots = [];
+    if (tg_ready($pdo)) {
+        $st2 = $pdo->prepare('SELECT guest_no, therapist_id FROM appointment_therapists WHERE appointment_id = ? ORDER BY guest_no');
+        $st2->execute([$id]);
+        $tgSlots = $st2->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+    $tgNames = [];
+    foreach ($tgSlots as $guestNo => $tid) {
+        $st3 = $pdo->prepare('SELECT full_name FROM therapists WHERE id = ?');
+        $st3->execute([$tid]);
+        $n = $st3->fetchColumn();
+        if ($n) $tgNames[$guestNo] = $n;
+    }
+    $a['assigned_therapists'] = $tgNames;
+    return $a;
 }
 
 function qrp_ref(int $id): string
@@ -244,13 +260,15 @@ function qrp_pdf(array $a, array $matrix, string $expiresLabel): string
 
     /* Details */
     $dx = $qx + $qs + 34; $dy = $H - 290;
+    $tgNames = $a['assigned_therapists'] ?? [];
+    $therapistStr = !empty($tgNames) ? 'Guest ' . implode(', Guest ', array_keys($tgNames)) . ': ' . implode(', ', $tgNames) : 'To be assigned by spa';
     $rows = [
         ['GUEST', (string)$a['customer']],
         ['TREATMENT', (string)$a['service_name']],
         ['DATE', date('l, F j, Y', strtotime((string)$a['appointment_date']))],
         ['TIME', date('g:i A', strtotime((string)$a['start_time'])) . ' - ' . date('g:i A', strtotime((string)$a['end_time']))],
         ['SUITE', (string)($a['room_name'] ?? 'To be assigned')],
-        ['THERAPIST', (string)($a['therapist'] ?? 'Any Master Therapist')],
+        ['THERAPIST', $therapistStr],
         ['GUESTS', (string)(int)$a['guest_count']],
         ['TOTAL', '₱' . number_format((float)$a['total_amount'], 2) . ' (payment ' . (string)$a['payment_status'] . ')'],
     ];

@@ -34,15 +34,14 @@ function cd_initials(string $name): string
     return mb_strtoupper($a . $b);
 }
 
-const CD_SELECT = "SELECT a.id, a.service_id, a.room_id, a.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status,
-        a.total_amount, a.guest_count, a.downpayment_amount, a.cancelled_at, a.cancellation_forfeited,
+const CD_SELECT = "SELECT a.id, a.service_id, a.room_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status,
+        a.total_amount, a.guest_count, a.downpayment_amount, a.cancelled_at, a.cancellation_forfeited, a.therapists_required,
         s.service_name, s.description AS service_description, s.room_code, s.duration,
-        r.room_name, t.full_name AS therapist_name,
+        r.room_name,
         (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.appointment_id = a.id AND p.payment_status IN ('paid', 'deposit')) AS paid
         FROM appointments a
         JOIN services s ON s.id = a.service_id
-        LEFT JOIN rooms r ON r.id = a.room_id
-        LEFT JOIN therapists t ON t.id = a.therapist_id";
+        LEFT JOIN rooms r ON r.id = a.room_id";
 
 function cd_is_future(array $a): bool
 {
@@ -85,11 +84,49 @@ function cd_balance(array $a): float
 function cd_view(array $a): array
 {
     $canManage = cd_can_manage($a);
+    $tgNeed = $a['therapists_required'] ?? null;
+    $tgReq = tg_required_for(db(), $tgNeed, (int)$a['service_id'], max(1, (int)$a['guest_count']));
+
+    // Get assigned therapists from appointment_therapists table
+    $tgSlots = [];
+    if (tg_ready(db())) {
+        $st = db()->prepare('SELECT guest_no, therapist_id FROM appointment_therapists WHERE appointment_id = ? ORDER BY guest_no');
+        $st->execute([$a['id']]);
+        $tgSlots = $st->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+    $tgHave = count($tgSlots);
+    $tgNames = [];
+    foreach ($tgSlots as $x) {
+        $st = db()->prepare('SELECT full_name FROM therapists WHERE id = ?');
+        $st->execute([$x]);
+        $n = $st->fetchColumn();
+        if ($n) $tgNames[] = $n;
+    }
+
+    // Build therapist display string - only show assigned therapists, no placeholder
+    $therapistDisplay = '';
+    if ($tgHave > 0) {
+        $therapistDisplay = 'Assigned: ' . implode(', ', $tgNames);
+    } else {
+        $therapistDisplay = 'To be assigned by spa';
+    }
+
+    // Build assignment progress string (for admin/internal use)
+    $assignmentProgress = $tgHave . ' of ' . $tgReq . ' assigned';
+    if ($tgHave === 0) {
+        $assignmentProgress = '0 of ' . $tgReq . ' assigned (awaiting admin assignment)';
+    } elseif ($tgHave < $tgReq) {
+        $assignmentProgress = $tgHave . ' of ' . $tgReq . ' assigned (partially assigned)';
+    }
+
     return [
         'id' => (int)$a['id'], 'code' => cd_code((int)$a['id']), 'service' => $a['service_name'], 'description' => (string)$a['service_description'],
         'date' => cd_date($a['appointment_date']), 'dateIso' => $a['appointment_date'],
         'time' => cd_time($a['start_time']) . ' – ' . cd_time($a['end_time']),
-        'therapist' => $a['therapist_name'] ?: 'To be assigned', 'room' => $a['room_name'] ?: 'To be assigned',
+        'therapist' => $therapistDisplay,
+        'assignment_progress' => $assignmentProgress,
+        'assigned_therapists' => $tgNames,
+        'room' => $a['room_name'] ?: 'To be assigned',
         'status' => CD_STATUS[$a['appointment_status']] ?? ucfirst($a['appointment_status']), 'statusKey' => $a['appointment_status'],
         'payment' => CD_PAYMENT[$a['payment_status']] ?? ucfirst((string)$a['payment_status']),
         'total' => cd_money((float)$a['total_amount']), 'paid' => cd_money((float)$a['paid']), 'balance' => cd_money(cd_balance($a)),

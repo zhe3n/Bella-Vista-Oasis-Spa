@@ -17,7 +17,6 @@ function booking_fail(string $message, string $back): never
         'start'             => (string)($_POST['start'] ?? ''),
         'guests'            => (string)($_POST['guests'] ?? ''),
         'room_id'           => (string)($_POST['room_id'] ?? ''),
-        'therapist_id'      => (string)($_POST['therapist_id'] ?? ''),
         'health_conditions' => (string)($_POST['health_conditions'] ?? ''),
         'health_injuries'   => (string)($_POST['health_injuries'] ?? ''),
         'is_pregnant'       => (string)($_POST['is_pregnant'] ?? ''),
@@ -47,9 +46,9 @@ if (!$d || $d->format('Y-m-d') !== $date) booking_fail('Choose a valid date.', $
 if (!preg_match('/^(\d{2}):(\d{2})(?::\d{2})?$/', $start, $tm) || (int)$tm[1] > 23 || (int)$tm[2] > 59) booking_fail('Choose a time slot.', $back);
 $start = $tm[1] . ':' . $tm[2] . ':00';
 
-$therapistRaw = trim((string)($_POST['therapist_id'] ?? ''));
 $roomRaw = trim((string)($_POST['room_id'] ?? ''));
-if (($therapistRaw !== '' && !ctype_digit($therapistRaw)) || ($roomRaw !== '' && !ctype_digit($roomRaw))) booking_fail('Choose a valid chamber and practitioner.', $back);
+$guestsRaw = trim((string)($_POST['guests'] ?? ''));
+if ($roomRaw !== '' && !ctype_digit($roomRaw)) booking_fail('Choose a valid chamber.', $back);
 
 $health = bk_health($_POST);
 if (!$health['ok']) booking_fail((string)$health['error'], $back);
@@ -68,7 +67,6 @@ $result = cu_pick_room_and_book($pdo, (int)$currentCustomer['id'], [
     'start' => $start,
     'guests' => $guestsRaw === '' ? null : (int)$guestsRaw,
 ], $health, [
-    'therapist_id' => $therapistRaw === '' ? 0 : (int)$therapistRaw,
     'room_id' => $roomRaw === '' ? 0 : (int)$roomRaw,
     'waiver' => true,
 ]);

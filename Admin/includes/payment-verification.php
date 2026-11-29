@@ -725,6 +725,35 @@ function pv_customer_counts(PDO $pdo, int $customerId): array
     );
     $st->execute([$customerId]);
     foreach ($st->fetchAll() as $r) {
+        // Check if the appointment is still eligible for online payment (not closed)
+        $apptSt = $pdo->prepare("SELECT appointment_status, appointment_date, start_time, payment_status FROM appointments WHERE id = ?");
+        $apptSt->execute([$r['appointment_id']]);
+        $appt = $apptSt->fetch();
+        if (!$appt) continue;
+
+        // Check if appointment is closed (started, completed, cancelled, no_show, or already paid)
+        $apptStatus = (string)$appt['appointment_status'];
+        $paymentStatus = (string)$appt['payment_status'];
+        $starts = strtotime($appt['appointment_date'] . ' ' . $appt['start_time']);
+
+        $isClosed = false;
+        $closedReason = '';
+        if ($paymentStatus === 'refunded' || in_array($apptStatus, ['cancelled', 'no_show'], true)) {
+            $isClosed = true;
+            $closedReason = 'This reservation is ' . str_replace('_', ' ', $apptStatus) . ', so it can no longer accept a payment.';
+        } elseif ($apptStatus === 'completed' || ($starts !== false && $starts <= time())) {
+            $isClosed = true;
+            $closedReason = 'This reservation has already started, so online payment is closed. Please settle at the front desk.';
+        } elseif ($paymentStatus === 'paid') {
+            $isClosed = true;
+            $closedReason = 'This reservation is already fully paid.';
+        }
+
+        // Only count if not closed
+        if ($isClosed) {
+            continue;
+        }
+
         if ($r['verification_status'] === 'pending_verification') {
             $out['pending']++;
         } else {

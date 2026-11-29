@@ -348,8 +348,8 @@ function bill_open_tabs(PDO $pdo, string $today): array
                            SUM(CASE WHEN charge_type = 'discount' THEN amount ELSE 0 END) AS disc
                     FROM appointment_charges GROUP BY appointment_id) ch ON ch.appointment_id = a.id
          LEFT JOIN (SELECT appointment_id, SUM(amount) AS valid FROM payments WHERE payment_status IN ('paid', 'deposit') GROUP BY appointment_id) pv ON pv.appointment_id = a.id
-         WHERE a.payment_status IN ('pending', 'deposit')
-           AND ((a.appointment_status = 'confirmed' AND a.appointment_date = ?) OR (a.appointment_status = 'completed'))"
+         WHERE ((a.appointment_status = 'confirmed' AND a.appointment_date = ?) OR (a.appointment_status = 'completed'))
+           AND a.payment_status IN ('pending', 'deposit')"
     );
     $stmt->execute([$today]);
     $out = 0.0;

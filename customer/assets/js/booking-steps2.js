@@ -23,16 +23,19 @@
   }
 
   function guestNote() {
-    var note = $('bkGuestNote'), r = document.querySelector('input[name="service_id"]:checked');
-    if (!note) return;
-    if (!r) { note.hidden = true; return; }
+    var note1 = $('bkGuestNote'), note2 = $('bkGuestNoteStep4'), r = document.querySelector('input[name="service_id"]:checked');
+    if (!r) {
+        if (note1) note1.hidden = true;
+        if (note2) note2.hidden = true;
+        return;
+    }
     var base = parseInt(r.dataset.base, 10) || 1, extra = parseFloat(r.dataset.extra) || 0;
-    var txt = 'This treatment is for ' + base + ' guest' + (base > 1 ? 's' : '') + '.';
+    var txt = 'This treatment is for ' + base + ' guest' + (base === 1 ? '' : 's') + '.';
     if (extra > 0) {
       txt += ' Additional guests at ' + peso(extra) + ' each (maximum ' + r.dataset.max + ' total).';
     }
-    note.textContent = txt;
-    note.hidden = false;
+    if (note1) { note1.textContent = txt; note1.hidden = false; }
+    if (note2) { note2.textContent = txt; note2.hidden = false; }
   }
 
   function filterList() {

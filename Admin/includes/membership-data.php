@@ -650,6 +650,7 @@ function ml_award_appointment(PDO $pdo, int $apptId, ?int $admin = null, bool $f
         }
         $cid = (int)$a['customer_id'];
         ml_lock_customer($pdo, $cid);
+        // Check if this appointment already has earned points (either via appointment or payment reference)
         $dupe = $pdo->prepare("SELECT COUNT(*) FROM loyalty_transactions WHERE transaction_type = 'earned' AND ((reference_type = 'appointment' AND reference_id = ?) OR (reference_type = 'payment' AND reference_id IN (SELECT id FROM payments WHERE appointment_id = ?)))");
         $dupe->execute([$apptId, $apptId]);
         if ((int)$dupe->fetchColumn() > 0) {

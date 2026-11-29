@@ -17,8 +17,8 @@
     };
 
     var guests = $('bkGuests');
+    var guestsInput = $('bkGuestsInput');
     var roomSel = $('bkRoom');
-    var therapist = $('bkTherapist');
 
     var dateHidden = $('bkDate');
     var startHidden = $('bkStart');
@@ -48,10 +48,19 @@
                 }
             }
         ).then(function (r) {
+            var contentType = r.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                return r.text().then(function (text) {
+                    return {
+                        ok: false,
+                        error: 'Unexpected response from server. Please try again later.'
+                    };
+                });
+            }
             return r.json().catch(function () {
                 return {
                     ok: false,
-                    error: 'Unexpected response.'
+                    error: 'Invalid response from server. Please try again later.'
                 };
             });
         });
@@ -75,7 +84,7 @@
     function filterRooms() {
 
         var svc = BV.selectedService();
-        var g = parseInt(guests.value, 10) || 0;
+        var g = parseInt(guestsInput ? guestsInput.value : 0, 10) || 0;
 
         [].slice.call(roomSel.options).forEach(function (o) {
 
@@ -100,12 +109,11 @@
 
         var svc = BV.selectedService();
 
-        guests.innerHTML = '';
-
         if (!svc) {
 
             guests.value = '';
-            guests.disabled = true;
+            guestsInput.disabled = true;
+            guestsInput.value = '';
 
             [].slice.call(roomSel.options).forEach(function (o) {
                 if (o.value) o.hidden = false;
@@ -140,9 +148,11 @@
             base = min;
         }
 
-        // Auto-set guest count to base capacity (no manual dropdown)
-        guests.value = String(base);
-        guests.disabled = true;
+        // Auto-set guest count to base capacity
+        guestsInput.value = String(base);
+        guestsInput.min = min;
+        guestsInput.max = max;
+        guestsInput.disabled = false;
 
         filterRooms();
 
@@ -159,6 +169,7 @@
         });
     }
 
+    
     /* =====================================
        AVAILABLE TIME SLOTS
     ===================================== */
@@ -466,7 +477,7 @@
             });
         });
 
-    [roomSel, therapist].forEach(function (el) {
+    [roomSel, guestsInput].forEach(function (el) {
 
         el.addEventListener('change', function () {
 
@@ -590,8 +601,6 @@
     applyService(ini.guests);
 
     if (ini.room) roomSel.value = ini.room;
-
-    if (ini.therapist) therapist.value = ini.therapist;
 
     if (ini.date) dateHidden.value = ini.date;
 

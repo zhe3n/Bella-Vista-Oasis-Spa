@@ -533,7 +533,7 @@ function appt_save(PDO $pdo, array $in, ?int $id): array
 
     $customerId  = (int)($in['customer_id'] ?? 0);
     $serviceId   = (int)($in['service_id'] ?? 0);
-    $therapistId = max(0, (int)($in['therapist_id'] ?? 0));
+    $therapistId = 0; // Therapists assigned in Therapist Assignment after confirmation
     $roomId      = (int)($in['room_id'] ?? 0);
     $payStatus   = (string)($in['payment_status'] ?? 'pending');
     $apptStatus  = (string)($in['appointment_status'] ?? 'pending');
@@ -816,6 +816,8 @@ function appt_transition(PDO $pdo, int $id, string $action): array
                 $pdo->rollBack();
                 return ['ok' => false, 'error' => 'The guest has not been checked in yet. Check them in at QR Check-in before completing the treatment.'];
             }
+            // Sync payment status after completion
+            bill_sync_status($pdo, $id, 'pending');
         }
 
         if ($action === 'cancel' || $action === 'reject') {
@@ -829,6 +831,8 @@ function appt_transition(PDO $pdo, int $id, string $action): array
             $policyNote = ' ' . $pol['message'];
         } else {
             $pdo->prepare('UPDATE appointments SET appointment_status = ? WHERE id = ?')->execute([$map[$action]['to'], $id]);
+            // Therapists are assigned in the Therapist Assignment page after confirmation
+            // No auto-assignment of preferred therapist
         }
         $pdo->commit();
         if ($action === 'complete') {

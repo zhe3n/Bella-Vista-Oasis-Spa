@@ -10,7 +10,7 @@ if (!empty($_SESSION['customer_id'])) {
         require_once __DIR__ . '/../../Admin/includes/payment-verification.php';
         $pvc = pv_customer_counts(db(), (int)$_SESSION['customer_id']);
         if ($pvc['rejected'] > 0) {
-            $pvBanner = ['rejected', 'Your payment proof for ' . $pvc['rejected_code'] . ' was rejected.', cu_url('/payment.php?id=' . $pvc['rejected_id']), 'Resubmit proof'];
+            $pvBanner = ['rejected', 'Your payment proof for ' . $pvc['rejected_code'] . ' was rejected. Please resubmit your payment proof.', cu_url('/payment.php?id=' . $pvc['rejected_id']), 'Resubmit Payment Proof'];
         } elseif ($pvc['pending'] > 0) {
             $pvBanner = ['info', 'You have ' . $pvc['pending'] . ' payment' . ($pvc['pending'] > 1 ? 's' : '') . ' pending verification.', cu_url('/payments.php'), 'View status'];
         }

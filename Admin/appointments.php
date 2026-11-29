@@ -191,12 +191,10 @@ require __DIR__ . '/includes/header.php';
                 </div>
                 <div class="field">
                     <label for="ap_therapist">Therapist</label>
-                    <select id="ap_therapist" name="therapist_id">
-                        <option value="0">Assign later</option>
-                        <?php foreach ($options['therapists'] as $o): ?>
-                            <option value="<?= (int)$o['id'] ?>"><?= e((string)$o['full_name']) ?></option>
-                        <?php endforeach; ?>
+                    <select id="ap_therapist" name="therapist_id" disabled>
+                        <option value="0">Assigned in Therapist Assignment after confirmation</option>
                     </select>
+                    <small class="cell-sub">Therapists are assigned per guest in the <strong>Therapist Assignment</strong> page after the appointment is confirmed.</small>
                 </div>
                 <div class="field">
                     <label for="ap_room">Room</label>

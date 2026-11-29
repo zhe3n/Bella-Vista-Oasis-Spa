@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/settings-data.php';
 require_once __DIR__ . '/therapist-group.php';
+require_once __DIR__ . '/therapists-data.php';
 
 const BK_FAMILY_CODE = 'FL';
 
@@ -301,6 +302,16 @@ function bk_validate(PDO $pdo, array $in, int $excludeId, bool $lock, bool $chec
     }
 
     $therapistIds = $therapistId > 0 ? [$therapistId] : [];
+    if ($therapistId > 0) {
+        $tStmt = $pdo->prepare('SELECT specialization, full_name FROM therapists WHERE id = ?');
+        $tStmt->execute([$therapistId]);
+        $tRow = $tStmt->fetch();
+        if ($tRow) {
+            if (!ta_compat((string)$tRow['specialization'], (string)$service['service_name'])) {
+                return $fail($tRow['full_name'] . ' is not a specialty match for ' . $service['service_name'] . '.');
+            }
+        }
+    }
     if ($excludeId > 0 && tg_ready($pdo) && empty($in['skip_therapists'])) {
         foreach (tg_assigned($pdo, $excludeId) as $guestNo => $otherId) {
             if ($guestNo >= 2 && !in_array($otherId, $therapistIds, true)) {

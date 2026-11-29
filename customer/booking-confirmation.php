@@ -12,13 +12,12 @@ cu_booking_ready($pdo);
 /* Only the owner of the appointment can open its confirmation. Everything below is read from this one record. */
 $st = $pdo->prepare(
     'SELECT a.id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status, a.payment_choice, a.total_amount, a.guest_count,
-            a.extra_person_fee, a.membership_discount, a.service_id, a.therapists_required, s.service_name, r.room_name, t.full_name AS therapist, c.full_name AS customer,
+            a.extra_person_fee, a.membership_discount, a.service_id, a.therapists_required, s.service_name, r.room_name, c.full_name AS customer,
             (SELECT MAX(k.checked_in_at) FROM appointment_checkins k WHERE k.appointment_id = a.id AND k.checkin_status = \'checked_in\') AS checked_in_at
      FROM appointments a
      JOIN services s ON s.id = a.service_id
      JOIN customers c ON c.id = a.customer_id
      LEFT JOIN rooms r ON r.id = a.room_id
-     LEFT JOIN therapists t ON t.id = a.therapist_id
      WHERE a.id = ? AND a.customer_id = ?'
 );
 $st->execute([$id, (int)$currentCustomer['id']]);
@@ -48,8 +47,8 @@ function bkc_icon(string $kind): string
 /* Therapists required (from the booking) versus therapists actually assigned by Admin: two different numbers. */
 $tgNeed  = tg_required_for($pdo, $a['therapists_required'] ?? null, (int)$a['service_id'], max(1, (int)$a['guest_count']));
 $tgNames = [];
-foreach ((tg_assigned_many($pdo, [(int)$a['id']])[(int)$a['id']] ?? []) as $x) {
-    $tgNames[] = (string)$x['name'];
+foreach ((tg_assigned_many($pdo, [(int)$a['id']])[(int)$a['id']] ?? []) as $g => $x) {
+    $tgNames[$g] = (string)$x['name'];
 }
 $tgHave  = count($tgNames);
 $wv = $pdo->prepare('SELECT waiver_version, accepted_at FROM appointment_waivers WHERE appointment_id = ? ORDER BY id DESC LIMIT 1');
@@ -253,8 +252,13 @@ require __DIR__ . '/includes/header.php';
                 </dl>
                 <h3 class="bkc-sub">Therapists</h3>
                 <dl class="bk-dl">
-                    <div><dt>Therapists required</dt><dd><?= $tgNeed ?><?= $tgNeed > 1 ? ' (one per guest)' : '' ?></dd></div>
-                    <div><dt>Assigned by Admin</dt><dd><?= $tgHave > 0 ? e($tgHave . ' of ' . $tgNeed . ' · ' . implode(', ', $tgNames)) : 'Not yet assigned · 0 of ' . $tgNeed ?></dd></div>
+                    <?php if ($tgHave > 0): ?>
+                        <?php foreach ($tgNames as $g => $name): ?>
+                            <div><dt>Guest <?= $g ?></dt><dd><?= e($name) ?></dd></div>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <div><dt>Assigned Therapist(s)</dt><dd>To be assigned by the spa</dd></div>
+                    <?php endif; ?>
                 </dl>
                 <h3 class="bkc-sub">Health Waiver</h3>
                 <dl class="bk-dl">

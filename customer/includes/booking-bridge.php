@@ -221,11 +221,8 @@ function cu_pick_room_and_book(PDO $pdo, int $customerId, array $in, array $heal
     if ($prefer > 0) {
         usort($candidates, static fn(array $a, array $b): int => ((int)$b['id'] === $prefer) <=> ((int)$a['id'] === $prefer));
     }
-    $therapistId = max(0, (int)($opts['therapist_id'] ?? 0));
+    $therapistId = 0; /* Therapists are assigned by Admin after booking, never picked by customer */
     $needed = tg_required($pdo, $serviceId, $wanted);
-    if ($needed > 1) {
-        $therapistId = 0; /* one therapist per guest is assigned by Admin, never picked here */
-    }
     $tgOk = tg_ready($pdo);
     $member = cu_booking_member($pdo, $customerId);
     $pct = $member ? (float)$member['discount_pct'] : 0.0;
@@ -272,8 +269,9 @@ function cu_pick_room_and_book(PDO $pdo, int $customerId, array $in, array $heal
             $discount = $pct > 0 ? round($gross * $pct / 100, 2) : 0.0;
             $total    = round($gross - $discount, 2);
 
-            $cols = 'customer_id, service_id, room_id, therapist_id, appointment_date, start_time, end_time, appointment_status, payment_status, total_amount, guest_count, extra_person_fee, health_conditions, health_injuries, is_pregnant';
-            $vals = [$customerId, $serviceId, (int)$room['id'], $therapistId > 0 ? $therapistId : null, $v['date'], $v['start'], $v['end'], 'pending', 'pending', $total, $v['guests'], $v['extra'], $health['conditions'], $health['injuries'], $health['pregnant']];
+            // No therapist_id saved - Admin assigns therapists after booking
+            $cols = 'customer_id, service_id, room_id, appointment_date, start_time, end_time, appointment_status, payment_status, total_amount, guest_count, extra_person_fee, health_conditions, health_injuries, is_pregnant';
+            $vals = [$customerId, $serviceId, (int)$room['id'], $v['date'], $v['start'], $v['end'], 'pending', 'pending', $total, $v['guests'], $v['extra'], $health['conditions'], $health['injuries'], $health['pregnant']];
             if ($ready) {
                 $cols .= ', membership_discount';
                 $vals[] = $discount;
@@ -285,9 +283,9 @@ function cu_pick_room_and_book(PDO $pdo, int $customerId, array $in, array $heal
             $pdo->prepare('INSERT INTO appointments (' . $cols . ') VALUES (' . implode(', ', array_fill(0, count($vals), '?')) . ')')->execute($vals);
             $id = (int)$pdo->lastInsertId();
 
-            if ($therapistId > 0) {
-                tg_sync_single($pdo, $id, $therapistId);
-            }
+            // Do NOT save customer's preferred therapist as an assignment.
+            // It is only a preference; Admin assigns real therapists after booking.
+            // tg_sync_single is only for Admin assignments.
 
             if ($ready && !empty($opts['waiver'])) {
                 $pdo->prepare('INSERT INTO appointment_waivers (appointment_id, customer_id, waiver_version, consent_status, accepted_at) VALUES (?, ?, ?, ?, ?)')

@@ -763,9 +763,10 @@ CREATE TABLE `loyalty_transactions` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_loyalty_code` (`transaction_code`),
-  UNIQUE KEY `uq_loyalty_ref` (`reference_type`,`reference_id`,`transaction_type`),
   KEY `idx_loyalty_customer` (`customer_id`),
-  KEY `idx_loyalty_created` (`created_at`)
+  KEY `idx_loyalty_created` (`created_at`),
+  KEY `idx_loyalty_type` (`transaction_type`),
+  KEY `idx_loyalty_ref` (`reference_type`,`reference_id`,`transaction_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Pre-populated loyalty transactions (completed & paid appointments)
@@ -960,7 +961,7 @@ CREATE TABLE `payment_audit` (
   `reason` varchar(255) NOT NULL,
   `admin_id` int(11) DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
-  PRIMARY KEY (`id`),
+  PRIMARY KEY (`id`), 
   KEY `ix_audit_payment` (`payment_id`),
   KEY `ix_audit_appt` (`appointment_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -16,6 +16,9 @@ $st->execute([$cid]);
 $customer = $st->fetch();
 if (!$customer) cu_redirect('/auth/logout.php');
 
+// Auto-enroll customer if they don't have a membership yet
+cl_enroll_entry($pdo, $cid);
+
 $member = cl_member($pdo, $cid);
 $tiers = cl_tiers($pdo);
 $tier = ($member && $member['tier_id'] && isset($tiers[$member['tier_id']])) ? $tiers[$member['tier_id']] : null;

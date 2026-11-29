@@ -81,7 +81,7 @@ function tg_required_for(PDO $pdo, $stored, int $serviceId, int $guests): int
     return max(1, $guests);
 }
 
-/** guest_no => therapist_id for one appointment. */
+/** guest_no => therapist_id for one appointment (admin assignments only). */
 function tg_assigned(PDO $pdo, int $apptId): array
 {
     $out = [];
@@ -92,14 +92,7 @@ function tg_assigned(PDO $pdo, int $apptId): array
             $out[(int)$r['guest_no']] = (int)$r['therapist_id'];
         }
     }
-    if (!$out) {
-        $st = $pdo->prepare('SELECT therapist_id FROM appointments WHERE id = ?');
-        $st->execute([$apptId]);
-        $t = $st->fetchColumn();
-        if ($t !== false && $t !== null && (int)$t > 0) {
-            $out[1] = (int)$t;
-        }
-    }
+    // Do NOT fall back to appointments.therapist_id - that's the customer's preference, not an admin assignment.
     return $out;
 }
 

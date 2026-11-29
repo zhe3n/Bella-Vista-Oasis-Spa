@@ -193,7 +193,8 @@ function pvx_appts(PDO $pdo, string $kind, int $limit = 100): array
         $where = "a.payment_status = 'paid'";
         $order = '(SELECT MAX(COALESCE(p.payment_date, p.created_at)) FROM payments p WHERE p.appointment_id = a.id) DESC, a.id DESC';
     } else {
-        $where = "a.appointment_status IN ('pending', 'confirmed') AND a.payment_status NOT IN ('paid', 'refunded') AND (a.payment_choice = 'pay_at_spa' OR a.payment_status = 'deposit')";
+        // Include completed appointments with outstanding balance so staff can record cash
+        $where = "a.appointment_status IN ('pending', 'confirmed', 'completed') AND a.payment_status NOT IN ('paid', 'refunded') AND (a.payment_choice = 'pay_at_spa' OR a.payment_status = 'deposit')";
         $order = 'a.appointment_date ASC, a.start_time ASC';
     }
     $rows = $pdo->query(

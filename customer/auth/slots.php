@@ -54,7 +54,7 @@ try {
         ap_done(false, 'Please choose a new date and time.');
     }
     $v = bk_validate($pdo, [
-        'service_id' => $a['service_id'], 'room_id' => $a['room_id'], 'therapist_id' => $a['therapist_id'] ?? 0,
+        'service_id' => $a['service_id'], 'room_id' => $a['room_id'], 'therapist_id' => 0,
         'date' => $date, 'start' => substr($start, 0, 5), 'guests' => $a['guest_count'],
     ], $id, true, true);
     if (!$v['ok']) {

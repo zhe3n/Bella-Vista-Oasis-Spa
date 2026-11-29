@@ -12,15 +12,10 @@ $ready   = bill_ready($pdo);
 $pvReady = pv_ready($pdo);
 $services = [];
 $catalog  = [];
-$commission = null;
 
 try {
     $notifications = get_notifications($pdo, $adminId);
     $services      = $pdo->query('SELECT id, service_name FROM services ORDER BY service_name ASC')->fetchAll();
-    if ($ready) {
-        $catalog    = $pdo->query('SELECT id, addon_name, price, commissionable FROM service_addons WHERE is_active = 1 ORDER BY addon_name ASC')->fetchAll();
-        $commission = bill_config($pdo)['commission'];
-    }
 } catch (Throwable $e) {
     error_log('[BVO payments] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
     http_response_code(500);
@@ -59,191 +54,164 @@ require __DIR__ . '/includes/header.php';
     </div>
 <?php endif; ?>
 
+<!-- Compact Header -->
 <section class="pay-hero">
     <div class="pay-hero-text">
-        <p class="label-small">Billing &amp; Transactions</p>
-        <div class="pay-title-row">
-            <h1 class="page-title">Billing &amp; Transactions</h1>
-            <span class="pay-terminal"><span class="pay-dot"></span>Terminal 01 · <?= e($adminName) ?> (Active Shift)</span>
-        </div>
-        <p class="page-sub">Audit sanctuary guest folios, settle thermal suite tariffs, balance advance booking deposits, and export fiscal reconciliation manifests.</p>
+        <h1 class="page-title">Billing & Transactions</h1>
+        <p class="page-sub">Manage payments, verify online submissions, and track financial activity.</p>
+        <span class="pay-terminal"><span class="pay-dot"></span>Terminal 01 · <?= e($adminName) ?> (Active Shift)</span>
     </div>
     <div class="pay-hero-actions">
-        <div class="pay-hero-top">
-            <span class="pay-protocol"><?= icon('shield') ?>Sanctuary Protocol · Calm Flow</span>
-            <a class="btn btn-grad btn-sm" href="<?= e(url('/appointment-calendar.php')) ?>"><?= icon('plus') ?>New Walk-in / Booking</a>
-        </div>
-        <div class="pay-hero-btns">
-            <button type="button" class="btn btn-outline btn-sm" id="btnDrawer"><?= icon('wallet') ?>Reconcile Drawer</button>
-            <a class="btn btn-outline btn-sm" id="btnExport" href="#"><?= icon('download') ?>Export Manifest</a>
-            <button type="button" class="btn btn-grad btn-sm" id="btnNewCharge"><?= icon('plus') ?>New Charge / Invoice</button>
-        </div>
+        <a class="btn btn-grad btn-sm" href="<?= e(url('/appointment-calendar.php')) ?>"><?= icon('plus') ?>New Walk-in / Booking</a>
+        <button type="button" class="btn btn-outline btn-sm" id="btnDrawer"><?= icon('wallet') ?>Reconcile Drawer</button>
+        <a class="btn btn-outline btn-sm" id="btnExport" href="#"><?= icon('download') ?>Export Manifest</a>
+        <button type="button" class="btn btn-grad btn-sm" id="btnNewCharge"><?= icon('plus') ?>New Charge / Invoice</button>
     </div>
 </section>
 
+<!-- Essential KPI Cards -->
 <section class="pay-stats" aria-label="Financial summary">
     <article class="pay-stat">
-        <div class="pay-stat-top"><p class="label-small">Today's Gross Revenue</p><span class="pay-stat-ico"><?= icon('wallet') ?></span></div>
+        <div class="pay-stat-top"><p class="label-small">Today's Revenue</p><span class="pay-stat-ico"><?= icon('wallet') ?></span></div>
         <p class="pay-stat-val" id="stGross">₱0.00</p>
-        <div class="pay-bar" id="stBarWrap"><span id="stBar"></span></div>
-        <p class="pay-stat-foot"><span id="stPace">Compared with yesterday</span><span id="stTarget"></span></p>
     </article>
     <article class="pay-stat">
-        <div class="pay-stat-top"><p class="label-small">Settled Receipts</p><span class="pay-stat-ico"><?= icon('check-ring') ?></span></div>
-        <p class="pay-stat-val"><span id="stSettled">0</span><small id="stTotal">/ 0</small></p>
-        <p class="pay-stat-foot"><span id="stSplit">0 Digital · 0 Cash</span><span class="pay-chip" id="stSettlePct">0% Balanced</span></p>
-    </article>
-    <article class="pay-stat pay-stat-gold">
-        <div class="pay-stat-top"><p class="label-small">Advance Escrow Deposits</p><span class="pay-stat-ico"><?= icon('shield') ?></span></div>
+        <div class="pay-stat-top"><p class="label-small">Outstanding Balance</p><span class="pay-stat-ico"><?= icon('shield') ?></span></div>
         <p class="pay-stat-val" id="stEscrow">₱0.00</p>
-        <p class="pay-stat-foot"><span id="stEscrowPct">0% of upcoming bookings</span><span id="stEscrowCount">0 active deposits</span></p>
+        <p class="pay-stat-foot"><span id="stEscrowCount">0 open folios</span></p>
     </article>
     <article class="pay-stat">
-        <div class="pay-stat-top"><p class="label-small">In-Session / Open Tabs</p><span class="pay-stat-ico"><?= icon('clock') ?></span></div>
-        <p class="pay-stat-val" id="stOpen">₱0.00</p>
-        <p class="pay-stat-foot"><span id="stActive">0 active guest folios</span><span class="pay-chip pay-chip-gold" id="stPending">0 Pending Checkout</span></p>
+        <div class="pay-stat-top"><p class="label-small">Pending Verification</p><span class="pay-stat-ico"><?= icon('clock') ?></span></div>
+        <p class="pay-stat-val" id="stPending">0</p>
+        <p class="pay-stat-foot"><span id="stPendingDetail">awaiting approval</span></p>
+    </article>
+    <article class="pay-stat">
+        <div class="pay-stat-top"><p class="label-small">Open Folios</p><span class="pay-stat-ico"><?= icon('clock') ?></span></div>
+        <p class="pay-stat-val" id="stOpen">0</p>
+        <p class="pay-stat-foot"><span id="stActive">active guest folios</span></p>
     </article>
 </section>
 
+<!-- Online Payments + Escrow Summary: Two-column grid (70/30) -->
 <div class="pay-grid">
     <div class="pay-main">
         <section class="card pay-table-card pv-card" id="pvCard" aria-label="Pending payment verification">
             <div class="pay-card-head">
-                <p class="label-small">Online Payments</p>
                 <div class="pv-title-row">
-                    <h2 class="card-title">Pending Verification <span class="pv-count" id="pvBadge">0</span></h2>
+                    <h2 class="card-title">Online Payments <span class="pv-count" id="pvBadge">0</span></h2>
                 </div>
-                <?php if (!$pvReady): ?>
-                    <p class="pv-setup" role="alert"><strong>One-time update needed:</strong> import <code>database/payment_verification_migration.sql</code> in phpMyAdmin, then refresh this page.</p>
-                <?php else: ?>
-                    <p class="pay-hint pv-lead">Customer proofs are <strong>not payments</strong> until you approve them. Compare the screenshot, amount and reference number with your GCash, Maya or bank records before deciding.</p>
-                <?php endif; ?>
             </div>
-            <?php if ($pvReady): ?>
-            <div class="pay-tabs pv-tabs" id="pvTabs" role="tablist" aria-label="Payment filter">
-                <button type="button" role="tab" class="pay-tab" data-pv-status="all">All Submissions <b id="pvCntAll">0</b></button>
-                <button type="button" role="tab" class="pay-tab is-active" data-pv-status="pending_verification">Pending Verification <b id="pvCntPending">0</b></button>
-                <button type="button" role="tab" class="pay-tab" data-pv-status="approved">Approved <b id="pvCntApproved">0</b></button>
-                <button type="button" role="tab" class="pay-tab" data-pv-status="rejected">Rejected <b id="pvCntRejected">0</b></button>
-                <button type="button" role="tab" class="pay-tab" data-pv-status="paid_full">Paid in Full <b id="pvCntPaid">0</b></button>
-                <button type="button" role="tab" class="pay-tab" data-pv-status="pay_at_spa">Pay at Spa <b id="pvCntSpa">0</b></button>
-            </div>
-            <div class="table-wrap pay-table-wrap pv-wrap">
-                <table class="pay-table pv-table">
-                    <thead><tr id="pvHeadRow"></tr></thead>
-                    <tbody id="pvRows"></tbody>
-                </table>
-                <p class="pay-empty" id="pvEmpty" hidden>No payments are waiting for verification.</p>
-            </div>
+            <?php if (!$pvReady): ?>
+                <div class="pv-setup" role="alert">
+                    <strong>One-time update needed:</strong> import <code>database/payment_verification_migration.sql</code> in phpMyAdmin, then refresh.
+                </div>
+            <?php else: ?>
+                <div class="pay-tabs pv-tabs" id="pvTabs" role="tablist" aria-label="Payment filter">
+                    <button type="button" role="tab" class="pay-tab" data-pv-status="all">All <b id="pvCntAll">0</b></button>
+                    <button type="button" role="tab" class="pay-tab is-active" data-pv-status="pending_verification">Pending <b id="pvCntPending">0</b></button>
+                    <button type="button" role="tab" class="pay-tab" data-pv-status="approved">Approved <b id="pvCntApproved">0</b></button>
+                    <button type="button" role="tab" class="pay-tab" data-pv-status="rejected">Rejected <b id="pvCntRejected">0</b></button>
+                </div>
+                <div class="table-wrap pay-table-wrap pv-wrap">
+                    <table class="pay-table pv-table">
+                        <thead><tr id="pvHeadRow"></tr></thead>
+                        <tbody id="pvRows"></tbody>
+                    </table>
+                    <p class="pay-empty" id="pvEmpty" hidden>No payments waiting for verification.</p>
+                </div>
             <?php endif; ?>
-        </section>
-
-        <section class="card pay-table-card" aria-label="Payment transactions">
-            <div class="pay-card-head">
-                <div>
-                    <p class="label-small">Ledger</p>
-                    <h2 class="card-title">Payment Transactions</h2>
-                </div>
-            </div>
-
-            <div class="pay-tabs" id="payTabs" role="tablist">
-                <button type="button" role="tab" class="pay-tab is-active" data-tab="all">All Transactions <b id="cAll">0</b></button>
-                <button type="button" role="tab" class="pay-tab" data-tab="completed">Completed <b id="cCompleted">0</b></button>
-                <button type="button" role="tab" class="pay-tab" data-tab="pending">Pending Settlement <b id="cPending">0</b></button>
-                <button type="button" role="tab" class="pay-tab" data-tab="refunds">Refunds / Void <b id="cRefunds">0</b></button>
-            </div>
-
-            <div class="pay-filters">
-                <select class="ctl" id="fRange" aria-label="Date range">
-                    <option value="today">Today</option>
-                    <option value="yesterday">Yesterday</option>
-                    <option value="week">This Week</option>
-                    <option value="month">This Month</option>
-                    <option value="custom">Custom Date Range</option>
-                    <option value="all">All Time</option>
-                </select>
-                <span class="pay-custom" id="customRange" hidden>
-                    <input type="date" class="ctl" id="fFrom" aria-label="From date">
-                    <input type="date" class="ctl" id="fTo" aria-label="To date">
-                </span>
-                <label class="pay-search">
-                    <?= icon('search') ?>
-                    <input type="search" id="fSearch" placeholder="Search guest, invoice, reservation" maxlength="80" aria-label="Search transactions">
-                </label>
-                <select class="ctl" id="fChannel" aria-label="Payment channel">
-                    <option value="">All Payment Channels</option>
-                    <option value="GCash">GCash</option>
-                    <option value="Maya">Maya</option>
-                    <option value="Bank Transfer">Bank Transfer</option>
-                    <option value="Card">Credit / Debit Card</option>
-                    <option value="Cash">Cash</option>
-                    <option value="Post to Suite">Post to Suite</option>
-                </select>
-                <select class="ctl" id="fService" aria-label="Treatment">
-                    <option value="0">All Treatments</option>
-                    <?php foreach ($services as $s): ?>
-                        <option value="<?= (int)$s['id'] ?>"><?= e((string)$s['service_name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-
-            <div class="table-wrap pay-table-wrap" id="tableWrap">
-                <table class="pay-table">
-                    <thead>
-                        <tr>
-                            <th><button type="button" class="pay-sort" data-sort="date">Invoice &amp; Time</button></th>
-                            <th><button type="button" class="pay-sort" data-sort="guest">Guest &amp; Treatment</button></th>
-                            <th>Channel</th>
-                            <th class="num"><button type="button" class="pay-sort" data-sort="gross">Gross</button></th>
-                            <th class="num">Deposit</th>
-                            <th class="num"><button type="button" class="pay-sort" data-sort="settled">Settled</button></th>
-                            <th>Status</th>
-                            <th class="num">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="payRows"></tbody>
-                </table>
-                <p class="pay-empty" id="payEmpty" hidden>No transactions match these filters.</p>
-            </div>
-
-            <div class="table-foot">
-                <span id="payShowing">Showing 0 of 0 transactions</span>
-                <div class="pager" id="payPager"></div>
-            </div>
-        </section>
-
-        <section class="card pay-promo" aria-label="Aromatherapy add-on promotion">
-            <span class="pay-promo-ico"><?= icon('leaf') ?></span>
-            <div class="pay-promo-text">
-                <h2 class="pay-promo-title">Aromatherapy In-Session Add-on Promotion</h2>
-                <p id="promoText">Add-on runs via POS during treatment.<?= $commission !== null ? ' Therapist commissions are credited automatically at the standard ' . e(rtrim(rtrim(number_format($commission, 2), '0'), '.')) . '% sanctuary wellness incentive.' : ' No commission rate is configured yet, so no commission is credited.' ?></p>
-            </div>
-            <button type="button" class="btn btn-soft btn-sm" id="btnTariffs">Review Therapist Tariffs</button>
         </section>
     </div>
 
     <aside class="pay-side">
-
-        <section class="card pay-escrow" aria-label="Escrow and cancellation policy">
+        <section class="card pay-escrow" aria-label="Escrow summary">
             <div class="pay-escrow-head">
-                <span class="pay-escrow-ico"><?= icon('shield') ?></span>
-                <h2 class="card-title">Escrow &amp; Cancellation Policy</h2>
-            </div>
-            <p class="pay-escrow-text" id="escPolicy">Loading policy…</p>
-            <div class="pay-grace">
-                <p class="pay-grace-title" id="escGraceTitle">Grace Window</p>
-                <p id="escGraceText"></p>
+                <h2 class="card-title">Escrow & Refunds</h2>
+                <button type="button" class="btn btn-outline btn-sm" id="btnLedger">View Details</button>
             </div>
             <dl class="pay-esc-list">
-                <div><dt>Escrow Held</dt><dd id="escHeld">₱0.00</dd></div>
-                <div><dt>Today's Forfeitures</dt><dd id="escForfeit">0 cases (₱0)</dd></div>
-                <div><dt>Authorized Refunds</dt><dd id="escRefund">₱0 processed</dd></div>
+                <div><dt>Escrow Balance</dt><dd id="escHeld">₱0.00</dd></div>
+                <div><dt>Today's Forfeitures</dt><dd id="escForfeit">0 (₱0)</dd></div>
+                <div><dt>Authorized Refunds</dt><dd id="escRefund">₱0</dd></div>
             </dl>
-            <button type="button" class="btn btn-outline pay-wide" id="btnLedger">View Escrow Ledger Audit</button>
         </section>
     </aside>
 </div>
 
+<!-- Payment Transactions: Full-width main section -->
+<section class="card pay-table-card" aria-label="Payment transactions">
+    <div class="pay-card-head">
+        <h2 class="card-title">Payment Transactions</h2>
+    </div>
+
+    <div class="pay-tabs" id="payTabs" role="tablist">
+        <button type="button" role="tab" class="pay-tab is-active" data-tab="all">All <b id="cAll">0</b></button>
+        <button type="button" role="tab" class="pay-tab" data-tab="completed">Completed <b id="cCompleted">0</b></button>
+        <button type="button" role="tab" class="pay-tab" data-tab="pending">Pending <b id="cPending">0</b></button>
+        <button type="button" role="tab" class="pay-tab" data-tab="refunds">Refunds / Void <b id="cRefunds">0</b></button>
+    </div>
+
+    <div class="pay-filters">
+        <select class="ctl" id="fRange" aria-label="Date range">
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="week">This Week</option>
+            <option value="month">This Month</option>
+            <option value="custom">Custom Range</option>
+            <option value="all">All Time</option>
+        </select>
+        <span class="pay-custom" id="customRange" hidden>
+            <input type="date" class="ctl" id="fFrom" aria-label="From date">
+            <input type="date" class="ctl" id="fTo" aria-label="To date">
+        </span>
+        <label class="pay-search">
+            <?= icon('search') ?>
+            <input type="search" id="fSearch" placeholder="Search guest, invoice, reservation" maxlength="80" aria-label="Search transactions">
+        </label>
+        <select class="ctl" id="fChannel" aria-label="Payment channel">
+            <option value="">All Channels</option>
+            <option value="GCash">GCash</option>
+            <option value="Maya">Maya</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Card">Card</option>
+            <option value="Cash">Cash</option>
+            <option value="Post to Suite">Post to Suite</option>
+        </select>
+        <select class="ctl" id="fService" aria-label="Treatment">
+            <option value="0">All Treatments</option>
+            <?php foreach ($services as $s): ?>
+                <option value="<?= (int)$s['id'] ?>"><?= e((string)$s['service_name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </div>
+
+    <div class="table-wrap pay-table-wrap" id="tableWrap">
+        <table class="pay-table">
+            <thead>
+                <tr>
+                    <th data-w="120"><button type="button" class="pay-sort" data-sort="date">Invoice & Time</button></th>
+                    <th data-w="160"><button type="button" class="pay-sort" data-sort="guest">Guest</button></th>
+                    <th data-w="110">Channel</th>
+                    <th class="num" data-w="105"><button type="button" class="pay-sort" data-sort="gross">Gross</button></th>
+                    <th class="num" data-w="90">Deposit</th>
+                    <th class="num" data-w="95"><button type="button" class="pay-sort" data-sort="settled">Settled</button></th>
+                    <th data-w="90">Status</th>
+                    <th class="num" data-w="110">Action</th>
+                </tr>
+            </thead>
+            <tbody id="payRows"></tbody>
+        </table>
+        <p class="pay-empty" id="payEmpty" hidden>No transactions match these filters.</p>
+    </div>
+
+    <div class="table-foot">
+        <span id="payShowing">Showing 0 of 0 transactions</span>
+        <div class="pager" id="payPager"></div>
+    </div>
+</section>
+</div>
+
+<!-- Modals (unchanged functionality) -->
 <div class="modal" id="pvCashModal" role="dialog" aria-modal="true" aria-labelledby="pvcTitle" hidden>
     <div class="modal-card pv-cash-card">
         <header class="modal-head">
@@ -464,7 +432,7 @@ require __DIR__ . '/includes/header.php';
                     <p class="pay-hint pos-pick-hint" id="methodHint">Choose how the guest is paying to continue.</p>
 
                     <div class="form-error" id="sfError" role="alert" hidden></div>
-                    <button type="submit" class="btn btn-grad pay-submit" id="sfSubmit"><?= icon('check') ?><span>Complete &amp; Print Thermal Slip</span></button>
+                    <button type="submit" class="btn btn-grad pay-submit" id="sfSubmit"><?= icon('check') ?><span>Complete & Print Thermal Slip</span></button>
                 </section>
             </div>
         </form>
@@ -478,11 +446,12 @@ require __DIR__ . '/includes/header.php';
                 <p class="label-small">Confirm Settlement</p>
                 <h2 class="card-title" id="cfTitle">Record this payment?</h2>
             </div>
+            <button type="button" class="icon-btn" data-close aria-label="Close"><?= icon('close') ?></button>
         </header>
         <p class="confirm-text" id="cfText"></p>
         <footer class="modal-foot modal-foot-end">
             <button type="button" class="btn btn-outline btn-sm" id="cfNo">Review</button>
-            <button type="button" class="btn btn-grad btn-sm" id="cfYes">Confirm &amp; Print</button>
+            <button type="button" class="btn btn-grad btn-sm" id="cfYes">Confirm & Print</button>
         </footer>
     </div>
 </div>
@@ -521,7 +490,7 @@ require __DIR__ . '/includes/header.php';
     <div class="modal-card modal-xl pay-ledger-card">
         <header class="modal-head">
             <div>
-                <p class="label-small">Escrow &amp; Cancellation Policy</p>
+                <p class="label-small">Escrow & Cancellation Policy</p>
                 <h2 class="card-title" id="ldTitle">Escrow Ledger Audit</h2>
             </div>
             <button type="button" class="icon-btn" data-close aria-label="Close"><?= icon('close') ?></button>

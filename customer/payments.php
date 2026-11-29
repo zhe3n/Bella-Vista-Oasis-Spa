@@ -109,8 +109,10 @@ require __DIR__ . '/includes/header.php';
             </dl>
             <?php endif; ?>
 
-            <?php if ($i['last_rejected'] && $i['state'] !== 'pending'): ?>
+            <?php if ($i['last_rejected'] && in_array($i['state'], ['rejected', 'open', 'spa', 'partial'], true)): ?>
                 <div class="pv-reject" role="alert"><i class="pv-note-ico"><?= $ico['alert'] ?></i><div><strong>Your last payment proof was rejected.</strong><span>Reason: <?= e($i['rejection_reason']) ?></span></div></div>
+            <?php elseif ($i['last_rejected'] && $i['state'] === 'closed'): ?>
+                <div class="pv-reject pv-closed" role="alert"><i class="pv-note-ico"><?= $ico['alert'] ?></i><div><strong>Your last payment proof was rejected.</strong><span>Reason: <?= e($i['rejection_reason']) ?></span><span>Online payment is closed for this reservation. Please settle at the front desk.</span></div></div>
             <?php endif; ?>
             <?php if ($i['state'] === 'spa'): ?>
                 <p class="bk-note pv-note"><i class="pv-note-ico"><?= $ico['info'] ?></i><span>You chose to pay <strong><?= pv_money($i['total']) ?></strong> in cash at the spa. It is not paid yet; the front desk records it when you pay.</span></p>

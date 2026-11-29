@@ -29,8 +29,6 @@ foreach ($pdo->query('SELECT r.id, r.room_name, r.room_type, r.room_status, d.ma
     $r['bookable'] = strtolower((string)$r['room_status']) === 'available';
     $roomRows[] = $r;
 }
-$therapists = $pdo->query("SELECT id, full_name, specialization FROM therapists WHERE availability_status = 'available' ORDER BY full_name")->fetchAll();
-
 $hours  = cu_hours_text();
 $gap    = spa_cleaning_gap($pdo);
 $notice = (int)cu_setting('cancellation_notice_hours', '6');
@@ -42,7 +40,6 @@ $initial = [
     'service'   => $initialService,
     'guests'    => cu_old('guests'),
     'room'      => cu_old('room_id'),
-    'therapist' => cu_old('therapist_id'),
     'date'      => cu_old('date'),
     'start'     => cu_old('start'),
 ];
@@ -174,16 +171,11 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                                 <option value="<?= (int)$r['id'] ?>" data-code="<?= e($r['code']) ?>" data-cap="<?= (int)$r['cap'] ?>" <?= $r['bookable'] ? '' : 'disabled' ?>><?= e($r['room_name']) ?> &middot; <?= e((string)$r['room_type']) ?><?= $r['cap'] > 0 ? ' &middot; up to ' . (int)$r['cap'] . ' guest' . ($r['cap'] === 1 ? '' : 's') : '' ?><?= $r['bookable'] ? '' : ' (unavailable)' ?></option>
                                 <?php endforeach; ?>
                             </select></div>
-                        <div class="bk-field bk-span2" id="bkTherapistField"><label for="bkTherapist">Preferred Therapist</label>
-                            <select id="bkTherapist" name="therapist_id">
-                                <option value="">Any available therapist</option>
-                                <?php foreach ($therapists as $t): ?>
-                                <option value="<?= (int)$t['id'] ?>"><?= e($t['full_name']) ?> &middot; <?= e((string)$t['specialization']) ?></option>
-                                <?php endforeach; ?>
-                            </select></div>
+                        <div class="bk-field bk-span2" id="bkGuestField"><label for="bkGuestsInput">Number of Guests</label>
+                            <input type="number" id="bkGuestsInput" name="guests" min="1" max="6" required>
+                            <small class="bk-field-note" id="bkGuestNote" hidden></small></div>
                     </div>
-                    <p class="bk-note" id="bkTherapistNote" hidden></p>
-                    <p class="bk-note">Your preferred chamber or therapist is used when free for your slot; otherwise the next open one is assigned.</p>
+                    <p class="bk-note">Your preferred chamber is used when free for your slot; otherwise the next open one is assigned. Therapists are assigned by the spa based on the treatment specialty required.</p>
                     <p class="bk-msg" data-msg="2" aria-live="polite"></p>
                     <div class="bk-actions"><button type="button" class="bk-btn bk-btn-line" data-prev>&larr; Back</button><button type="button" class="bk-btn bk-btn-primary" data-next>Continue to Scheduling &rarr;</button></div>
                 </section>
@@ -205,6 +197,7 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                 <section class="bk-card" data-step="4" aria-labelledby="st4" hidden>
                     <p class="bk-label-sm">Consent</p>
                     <h2 class="bk-h2" id="st4">Guest Declaration &amp; Wellness Waiver</h2>
+                    <p class="bk-field-note" id="bkGuestNoteStep4" hidden></p>
                     <div class="bk-grid2">
                         <div class="bk-field"><label for="hc">Medical conditions (type None if none)</label><input id="hc" type="text" name="health_conditions" maxlength="500" value="<?= e(cu_old('health_conditions')) ?>"></div>
                         <div class="bk-field"><label for="hi">Injuries (type None if none)</label><input id="hi" type="text" name="health_injuries" maxlength="500" value="<?= e(cu_old('health_injuries')) ?>"></div>
@@ -215,9 +208,9 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                     </fieldset>
                     <p class="bk-note">Waiver version <?= e(CU_WAIVER_VERSION) ?>. Your acceptance is recorded with the date and time of your booking.</p>
                     <div class="bk-checks">
-                        <label><input type="checkbox" name="c1" value="1"> <span>I confirm that the information I provided is accurate.</span></label>
-                        <label><input type="checkbox" name="c2" value="1"> <span>I understand the spa appointment and cancellation policies (free cancellation up to <?= $notice ?> hours before the session).</span></label>
-                        <label><input type="checkbox" name="c3" value="1"> <span>I acknowledge that I must disclose relevant allergies and wellness considerations.</span></label>
+                        <label><input type="checkbox" name="c1" value="1" autocomplete="off"> <span>I confirm that the information I provided is accurate.</span></label>
+                        <label><input type="checkbox" name="c2" value="1" autocomplete="off"> <span>I understand the spa appointment and cancellation policies (free cancellation up to <?= $notice ?> hours before the session).</span></label>
+                        <label><input type="checkbox" name="c3" value="1" autocomplete="off"> <span>I acknowledge that I must disclose relevant allergies and wellness considerations.</span></label>
                         <label><input type="checkbox" name="c4" value="1"> <span>I agree to the Bella Vista Oasis Terms &amp; Conditions.</span></label>
                         <label><input type="checkbox" name="c5" value="1"> <span>I consent to the applicable wellness and treatment declaration.</span></label>
                     </div>
@@ -233,8 +226,6 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                     <dl class="bk-dl">
                         <div><dt>Reserved Date</dt><dd id="sumDate">—</dd></div>
                         <div><dt>Window Slot</dt><dd id="sumTime">—</dd></div>
-                        <div><dt>Therapists Required</dt><dd id="sumTherapist">1 therapist</dd></div>
-                        <div><dt>Assigned by Admin</dt><dd id="sumAssigned">Not yet assigned</dd></div>
                         <div><dt>Chamber</dt><dd id="sumRoom">Best available</dd></div>
                         <div><dt>Guests</dt><dd id="sumGuests">—</dd></div>
                     </dl>
