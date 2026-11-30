@@ -526,9 +526,11 @@
             stats.appendChild(box);
         });
         head.appendChild(stats);
-        var regen = btn('Regenerate recommendations', 'btn btn-outline btn-sm', function () { loadRecommend(a.id, true); });
-        head.appendChild(regen);
         list.appendChild(head);
+        var regenRow = el('div', 'sa-regen');
+        var regen = btn('Regenerate recommendations', 'btn btn-outline btn-sm', function () { loadRecommend(a.id, true); });
+        regenRow.appendChild(regen);
+        list.appendChild(regenRow);
         var progress = el('p', 'as-summary');
         list.appendChild(progress);
         if (sm.message) { list.appendChild(el('p', 'sa-warn', sm.message)); }

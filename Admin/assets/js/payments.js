@@ -144,7 +144,8 @@
             ? 'Sanctuary bookings require an advance deposit of ' + (Math.round(e.deposit_pct * 100) / 100) + '% to reserve the suite and therapist. Deposits are held in escrow and applied to the final bill.'
             : 'Advance deposits are collected per booking to reserve the suite and therapist. Deposits are held in escrow and applied to the final bill.';
         $('#escPolicy').textContent = pol;
-        $('#escGraceTitle').textContent = e.notice + '-Hour Grace Window';
+        var graceTitle = $('#escGraceTitle');
+        if (graceTitle) { graceTitle.textContent = e.notice + '-Hour Grace Window'; }
         $('#escGraceText').textContent = 'Cancellations made less than ' + e.notice + ' hours before the scheduled treatment follow the late-cancellation rule of the booking system. This page only reports forfeitures. Refunds need an authorized administrator.';
         $('#escHeld').textContent = money(e.held) + ' · ' + e.held_count + ' booking' + (e.held_count === 1 ? '' : 's');
         $('#escForfeit').textContent = e.forfeit.count + ' case' + (e.forfeit.count === 1 ? '' : 's') + ' (' + moneyShort(e.forfeit.total) + ')';

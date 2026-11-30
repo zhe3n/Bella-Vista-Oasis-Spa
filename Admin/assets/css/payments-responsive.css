@@ -1,245 +1,98 @@
-/* ---------- Admin Payments Responsive ---------- */
-@media (max-width: 1520px) {
+@media (max-width: 1480px) {
   .pay-grid {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) 296px;
     gap: 18px;
   }
-  .pay-stats { gap: 14px; }
-  .pay-stat-val { font-size: 26px; }
-  .pay-filters {
-    grid-template-columns: 1fr 1.4fr 1.1fr 1.1fr;
-    gap: 10px;
-  }
-  .pay-filters .ctl {
-    padding: 7px 9px;
-    font-size: 11.5px;
+  .pay-stat-val {
+    font-size: 32px;
   }
 }
 
-@media (max-width: 1280px) {
-  .pay-hero { padding: 14px 20px; gap: 12px; border-radius: 12px; }
-  .pay-title-row { flex-wrap: wrap; gap: 8px; }
-  .pay-hero-actions { justify-content: flex-start; flex-wrap: wrap; }
-  .pay-hero-top, .pay-hero-btns { justify-content: flex-start; width: 100%; }
-  .pay-protocol { display: none; }
-
-  .pay-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .pay-stat { padding: 14px 16px; }
-  .pay-stat-val { font-size: 24px; }
-  .pay-stat-ico { width: 32px; height: 32px; }
-
-  .pay-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .pay-side { flex-direction: row; flex-wrap: wrap; }
-  .pay-side > section { flex: 1 1 280px; min-width: 260px; }
-
-  .pay-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pay-stat-val { font-size: 22px; }
-  .pay-stat { padding: 12px 14px; }
-}
-
-/* Tablet: transaction filters use two balanced columns */
-@media (max-width: 1024px) {
-  .pay-filters {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 10px;
+@media (max-width: 1180px) {
+  .pay-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .pay-search { grid-column: 1 / 3; }
-  .pay-custom { grid-column: 1 / 3; width: 100%; }
-  .pay-filters .ctl { padding: 7px 9px; font-size: 11.5px; }
+  .pay-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pay-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .pay-hero-actions {
+    align-items: flex-start;
+  }
+  .pay-hero-top,
+  .pay-hero-btns {
+    justify-content: flex-start;
+  }
 }
 
-@media (max-width: 960px) {
-  .pay-hero { flex-direction: column; align-items: stretch; padding: 12px 16px; gap: 12px; border-radius: 10px; }
-  .pay-title-row { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .pay-hero-text .label-small { display: none; }
-  .pay-hero-actions { justify-content: flex-start; gap: 8px; flex-wrap: wrap; }
-  .pay-hero-top, .pay-hero-btns { justify-content: flex-start; width: 100%; }
-  .pay-protocol { display: none; }
-
-  .pay-stats { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .pay-stat { padding: 12px 14px; border-radius: 10px; }
-  .pay-stat-val { font-size: 22px; }
-  .pay-stat-top { flex-direction: column; align-items: flex-start; gap: 4px; min-height: auto; }
-  .pay-stat-ico { width: 30px; height: 30px; }
-  .pay-stat-foot { flex-direction: column; align-items: flex-start; gap: 4px; }
-  .pay-stat-top { flex-direction: column; align-items: flex-start; gap: 4px; }
-  .pay-stat-ico { width: 28px; height: 28px; }
-
-  .pay-table-card { border-radius: 12px; }
-  .pay-card-head { padding: 14px 16px 6px; }
-  .pv-title-row { flex-direction: column; align-items: flex-start; gap: 6px; }
-
+@media (max-width: 760px) {
+  .pos-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .modal-card.pay-folio {
+    padding: 20px 16px 22px;
+  }
+  .pay-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pay-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .pay-tabs {
-    margin: 4px 16px 0;
+    width: auto;
+    margin-left: 16px;
+    margin-right: 16px;
+    max-width: calc(100% - 32px);
+  }
+  .pay-card-head,
+  .pay-filters {
     padding-left: 16px;
     padding-right: 16px;
-    max-width: none;
+  }
+  .pay-filters .ctl,
+  .pay-search {
+    flex: 1 1 100%;
     width: 100%;
-    overflow-x: auto;
-    flex-wrap: nowrap;
   }
-  .pay-tab { padding: 6px 10px; font-size: 11.5px; }
-  .pay-tab b { margin-left: 3px; font-size: 10.5px; }
-
-  .pay-filters {
-    grid-template-columns: 1fr;
-    padding: 10px 16px;
+  .pay-custom {
+    width: 100%;
   }
-  .pay-filters .ctl, .pay-search { width: 100%; }
-  .pay-custom { width: 100%; }
-  #fRange { max-width: none; }
-  #fChannel, #fService { max-width: none; }
-
-  .pay-table { min-width: 680px; font-size: 11.5px; }
-  .pay-table th, .pay-table td { padding: 9px 10px; }
-
-  .table-foot { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 16px; }
-  .pager { justify-content: center; }
-
-  .pay-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .pay-side { flex-direction: row; flex-wrap: wrap; }
-  .pay-side > section { flex: 1 1 280px; min-width: 260px; }
-
-  .pay-escrow { padding: 14px; border-radius: 12px; gap: 10px; }
-  .pay-escrow-head { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .pay-escrow-ico { width: 32px; height: 32px; }
-  .pay-esc-list div { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .pay-esc-list dd { text-align: left; }
-
-  .pay-promo { flex-direction: column; align-items: flex-start; padding: 14px; gap: 10px; border-radius: 12px; }
-  .pay-promo-ico { width: 38px; height: 38px; }
-
-  .pos-grid { grid-template-columns: minmax(0, 1fr); }
-  .modal-card.pay-folio { padding: 16px 12px 20px; }
-  .pos-summary { padding: 12px; border-radius: 11px; }
-  .pay-due { padding: 12px 16px; border-radius: 11px; }
-  .pay-due strong { font-size: 22px; }
-
-  .pay-methods { grid-template-columns: minmax(0, 1fr); }
-  .pay-method { padding: 10px 12px; gap: 10px; }
-  .pay-method-ico { width: 34px; height: 34px; }
-  .pay-method-text strong { font-size: 12.5px; }
-  .pay-method-text small { font-size: 10px; }
-
-  .pay-method-box { padding: 10px; gap: 8px; }
-  .pv-input { padding: 8px 10px; font-size: 11.5px; }
-  .pay-submit { padding: 11px 14px; font-size: 12.5px; }
+  .pay-custom .ctl {
+    flex: 1;
+  }
+  .pay-promo {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .pay-d-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pay-hero-btns .btn,
+  .pay-hero-top .btn {
+    flex: 1 1 auto;
+  }
+  .table-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .pay-table-wrap {
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
 }
 
-@media (max-width: 640px) {
-  .pay-app { gap: 14px; padding: 0 8px; }
-  .bk { padding: 18px 8px 30px; }
-
-  .pay-hero { padding: 10px 12px; border-radius: 8px; gap: 10px; }
-  .page-title { font-size: 20px; }
-  .page-sub { font-size: 11.5px; }
-  .pay-terminal { font-size: 10px; padding: 3px 8px; }
-  .pay-hero-actions { gap: 6px; }
-  .pay-hero-top, .pay-hero-btns { flex-direction: column; width: 100%; }
-  .pay-hero-top .btn, .pay-hero-btns .btn { width: 100%; }
-  .pay-protocol { display: none; }
-
-  .pay-stats { gap: 8px; }
-  .pay-stat { padding: 11px 12px; border-radius: 8px; }
-  .pay-stat-top { flex-direction: column; align-items: flex-start; gap: 3px; min-height: auto; }
-  .pay-stat-ico { width: 28px; height: 28px; }
-  .pay-stat-val { font-size: 19px; }
-  .pay-stat-val small { font-size: 10.5px; margin-left: 0; display: block; margin-top: 2px; }
-  .pay-stat-foot { flex-direction: column; align-items: flex-start; gap: 3px; }
-  .pay-chip { font-size: 9px; }
-  .pay-stat-top { flex-direction: column; align-items: flex-start; gap: 3px; }
-  .pay-stat-ico { width: 26px; height: 26px; }
-
-  .pay-table-card { border-radius: 10px; }
-  .pay-card-head { padding: 10px 12px 4px; }
-  .card-title { font-size: 17px; }
-  .pv-title-row { gap: 5px; }
-  .pv-count { font-size: 10px; padding: 1px 6px; }
-
-  .pay-tabs { margin: 3px 12px 0; padding: 0 12px; border-radius: 7px; }
-  .pay-tab { padding: 5px 8px; font-size: 10.5px; }
-  .pay-tab b { margin-left: 2px; font-size: 10px; }
-
-  .pay-filters { padding: 8px 12px; gap: 6px; }
-  .pay-search input { padding: 7px 8px 7px 26px; font-size: 11.5px; }
-  .pay-search .ico { width: 14px; height: 14px; left: 9px; }
-
-  .table-wrap.pay-table-wrap { margin: 0 -8px; padding: 0 8px; }
-  .pay-table { font-size: 11px; min-width: 520px; }
-  .pay-table th { padding: 7px 8px; font-size: 8.5px; }
-  .pay-table td { padding: 8px 8px; font-size: 11px; }
-
-  .table-foot { padding: 8px 12px; }
-  .pay-showing { font-size: 11px; text-align: center; }
-  .pager { width: 100%; justify-content: center; }
-
-  .pay-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .pay-side { flex-direction: row; flex-wrap: wrap; }
-  .pay-side > section { flex: 1 1 260px; min-width: 240px; }
-
-  .pay-escrow { padding: 12px; border-radius: 10px; gap: 8px; }
-  .pay-escrow-head { flex-direction: column; align-items: flex-start; gap: 5px; }
-  .pay-escrow-ico { width: 28px; height: 28px; }
-  .pay-esc-list div { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .pay-esc-list dd { text-align: left; }
-  .pay-wide { font-size: 11.5px; padding: 9px 12px; }
-
-  .pay-promo { padding: 12px 10px; gap: 8px; border-radius: 10px; }
-  .pay-promo-ico { width: 34px; height: 34px; }
-  .pay-promo-title { font-size: 16px; }
-  .pay-promo-text p { font-size: 11px; }
-  .pay-promo .btn { width: 100%; }
-
-  .modal-card.pay-folio { padding: 12px 8px 16px; }
-  .pos-head { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .pos-head .card-title { font-size: 18px; }
-  .pos-summary { padding: 10px; border-radius: 9px; }
-  .pay-due { padding: 10px 14px; border-radius: 9px; }
-  .pay-due strong { font-size: 20px; }
-  .pay-due span { font-size: 10px; }
-
-  .pay-methods { gap: 6px; }
-  .pay-method { padding: 9px 10px; gap: 8px; }
-  .pay-method-ico { width: 32px; height: 32px; }
-  .pay-method-text strong { font-size: 12px; }
-  .pay-method-text small { font-size: 9.5px; }
-
-  .pay-method-box { padding: 8px; gap: 6px; }
-  .pv-input { padding: 7px 9px; font-size: 11.5px; }
-  .pay-submit { padding: 10px 12px; font-size: 12px; }
-
-  .modal-card.pv-modal, .modal-card.modal-xl { padding: 14px 10px 18px; }
-  .pv-review { grid-template-columns: minmax(0, 1fr); }
-  .pv-shot { order: -1; }
-  .pv-actions { flex-direction: column; }
-  .pv-actions .btn { width: 100%; }
-  .pv-reject-box textarea { font-size: 11.5px; }
-
-  .pv-cash-card { padding: 14px 10px; }
-  .pv-facts { padding: 8px; font-size: 11px; }
-  .pv-cash-fields { gap: 8px; }
-  .pv-input { padding: 7px 9px; font-size: 11.5px; }
-
-  .pay-ledger-card { padding: 14px 10px 18px; }
-  .pay-reverse textarea { font-size: 11.5px; }
-}
-
-@media (max-width: 420px) {
-  .pay-hero { padding: 8px 10px; }
-  .page-title { font-size: 18px; }
-  .pay-stat { padding: 9px 10px; }
-  .pay-stat-val { font-size: 17px; }
-  .pay-stat-ico { width: 24px; height: 24px; }
-
-  .pay-table { min-width: 480px; }
-  .pay-table th, .pay-table td { padding: 6px 6px; font-size: 10px; }
-
-  .pay-card-head { padding: 8px 10px 3px; }
-  .card-title { font-size: 16px; }
-  .pay-tabs { padding: 0 10px; }
-  .pay-tab { padding: 5px 7px; font-size: 10px; }
-  .pay-tab b { margin-left: 1px; font-size: 9px; }
-
-  .pay-filters { padding: 6px 10px; }
-  .pay-search input { padding: 6px 8px 6px 24px; }
+@media (max-width: 480px) {
+  .pay-d-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pay-disc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pay-stat-val {
+    font-size: 30px;
+  }
 }

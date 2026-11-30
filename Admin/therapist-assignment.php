@@ -134,15 +134,27 @@ require __DIR__ . '/includes/header.php';
                 <div><p class="label-small">Dispatch</p><h2 class="card-title" id="assignTitle">Smart Therapist Assignment</h2></div>
                 <button type="button" class="icon-btn" data-close aria-label="Close"><?= icon('close') ?></button>
             </header>
-            <p class="form-error" id="assignError" role="alert" hidden></p>
-            <div class="field"><label for="as_appt">Select Appointment</label><select id="as_appt" name="appointment_id" required></select></div>
-            <dl class="ins-grid as-info" id="asInfo"></dl>
-            <p class="detail-h">Recommended Therapists</p>
-            <div class="as-list" id="asList"><p class="cell-sub">Choose an appointment to see eligible therapists.</p></div>
-            <label class="as-override" id="asOverrideRow" hidden><input type="checkbox" name="override" value="1" id="as_override"><span id="asOverrideText">Override the specialization recommendation</span></label>
-            <div class="field"><label for="as_notes">Notes (optional)</label><input type="text" id="as_notes" name="notes" maxlength="300"></div>
+            <div class="as-body">
+                <p class="form-error" id="assignError" role="alert" hidden></p>
+                <section class="as-sec as-sec-select">
+                    <div class="field"><label for="as_appt">Select appointment</label><select id="as_appt" name="appointment_id" required></select></div>
+                </section>
+                <section class="as-sec as-sec-info">
+                    <h3 class="as-sec-title">Appointment details</h3>
+                    <dl class="ins-grid as-info" id="asInfo"></dl>
+                </section>
+                <section class="as-sec as-sec-rec">
+                    <h3 class="as-sec-title">Therapist recommendations</h3>
+                    <div class="as-list" id="asList"><p class="cell-sub">Choose an appointment to see eligible therapists.</p></div>
+                </section>
+                <label class="as-override" id="asOverrideRow" hidden><input type="checkbox" name="override" value="1" id="as_override"><span id="asOverrideText">Override the specialization recommendation</span></label>
+                <section class="as-sec as-sec-notes">
+                    <div class="field"><label for="as_notes">Notes (optional)</label><textarea id="as_notes" name="notes" rows="3" maxlength="300"></textarea></div>
+                </section>
+            </div>
             <footer class="modal-foot">
                 <button type="button" class="btn btn-outline btn-danger-soft" id="asUnassign" hidden>Remove Therapist</button>
+                <button type="button" class="btn btn-outline" id="assignCancel" data-close>Cancel</button>
                 <button type="submit" class="btn btn-primary" id="assignSubmit"><span>Confirm Assignment</span></button>
             </footer>
         </form>
