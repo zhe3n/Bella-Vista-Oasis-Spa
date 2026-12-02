@@ -71,7 +71,7 @@ try {
             'ok'         => true,
             'status'     => $status,
             'kind'       => $kind,
-            'rows'       => $kind === 'appts' ? pvx_appts($pdo, $status) : pvx_list($pdo, $status),
+            'rows'       => $kind === 'appts' ? pvx_appts($pdo, $status, 200) : pvx_list($pdo, $status, 200),
             'counts'     => pvx_counts($pdo),
             'can_decide' => bill_can_authorize(),
         ]);

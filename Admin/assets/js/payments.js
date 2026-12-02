@@ -134,9 +134,10 @@
         $('#stEscrow').textContent = money(s.escrow.amount);
         $('#stEscrowPct').textContent = s.escrow.pct + '% of upcoming bookings';
         $('#stEscrowCount').textContent = s.escrow.count + ' active deposit' + (s.escrow.count === 1 ? '' : 's');
-        $('#stOpen').textContent = money(s.open.amount);
-        $('#stActive').textContent = s.open.active + ' active guest folio' + (s.open.active === 1 ? '' : 's');
-        $('#stPending').textContent = s.open.pending + ' Pending Checkout';
+        $('#stActiveAmt').textContent = money(s.active.amount);
+        $('#stActive').textContent = s.active.count + ' active guest folio' + (s.active.count === 1 ? '' : 's');
+        $('#stOutAmt').textContent = money(s.outstanding.amount);
+        $('#stOutCount').textContent = s.outstanding.count + ' unsettled appointment' + (s.outstanding.count === 1 ? '' : 's');
     }
 
     function renderEscrow(e) {
@@ -268,11 +269,11 @@
         });
     }
 
-    $$('.pay-tab').forEach(function (t) {
+    $$('#payTabs .pay-tab').forEach(function (t) {
         t.addEventListener('click', function () {
             state.tab = t.getAttribute('data-tab');
             state.page = 1;
-            $$('.pay-tab').forEach(function (x) { x.classList.toggle('is-active', x === t); });
+            $$('#payTabs .pay-tab').forEach(function (x) { x.classList.toggle('is-active', x === t); });
             load();
         });
     });

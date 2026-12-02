@@ -10,6 +10,21 @@ declare(strict_types=1);
 require_once __DIR__ . '/billing-data.php';
 require_once __DIR__ . '/payment-verification.php';
 
+function pvx_appt_where(string $kind): string
+{
+    if ($kind === 'paid_full') {
+        return "a.payment_status = 'paid'";
+    }
+    return "a.appointment_status IN ('pending', 'confirmed', 'completed') AND a.payment_status NOT IN ('paid', 'refunded') AND (a.payment_choice = 'pay_at_spa' OR a.payment_status = 'deposit')";
+}
+
+function pvx_appt_count(PDO $pdo, string $kind): int
+{
+    return (int)$pdo->query(
+        'SELECT COUNT(*) FROM appointments a JOIN customers c ON c.id = a.customer_id JOIN services s ON s.id = a.service_id WHERE ' . pvx_appt_where($kind)
+    )->fetchColumn();
+}
+
 function pvx_counts(PDO $pdo): array
 {
     $out = ['all' => 0, 'pending_verification' => 0, 'approved' => 0, 'rejected' => 0, 'paid_full' => 0, 'pay_at_spa' => 0];
@@ -17,11 +32,8 @@ function pvx_counts(PDO $pdo): array
         $out[(string)$r['s']] = (int)$r['c'];
         $out['all'] += (int)$r['c'];
     }
-    $out['paid_full']  = (int)$pdo->query("SELECT COUNT(*) FROM appointments WHERE payment_status = 'paid'")->fetchColumn();
-    $out['pay_at_spa'] = (int)$pdo->query(
-        "SELECT COUNT(*) FROM appointments WHERE appointment_status IN ('pending', 'confirmed') AND payment_status NOT IN ('paid', 'refunded')
-            AND (payment_choice = 'pay_at_spa' OR payment_status = 'deposit')"
-    )->fetchColumn();
+    $out['paid_full']  = pvx_appt_count($pdo, 'paid_full');
+    $out['pay_at_spa'] = pvx_appt_count($pdo, 'pay_at_spa');
     return $out;
 }
 
@@ -189,14 +201,10 @@ function pvx_timeline(PDO $pdo, int $apptId): array
 function pvx_appts(PDO $pdo, string $kind, int $limit = 100): array
 {
     $limit = max(1, min(200, $limit));
-    if ($kind === 'paid_full') {
-        $where = "a.payment_status = 'paid'";
-        $order = '(SELECT MAX(COALESCE(p.payment_date, p.created_at)) FROM payments p WHERE p.appointment_id = a.id) DESC, a.id DESC';
-    } else {
-        // Include completed appointments with outstanding balance so staff can record cash
-        $where = "a.appointment_status IN ('pending', 'confirmed', 'completed') AND a.payment_status NOT IN ('paid', 'refunded') AND (a.payment_choice = 'pay_at_spa' OR a.payment_status = 'deposit')";
-        $order = 'a.appointment_date ASC, a.start_time ASC';
-    }
+    $where = pvx_appt_where($kind);
+    $order = $kind === 'paid_full'
+        ? '(SELECT MAX(COALESCE(p.payment_date, p.created_at)) FROM payments p WHERE p.appointment_id = a.id) DESC, a.id DESC'
+        : 'a.appointment_date ASC, a.start_time ASC';
     $rows = $pdo->query(
         "SELECT a.id, a.appointment_date, a.start_time, a.appointment_status, a.payment_status, a.payment_choice, c.full_name AS customer_name, s.service_name,
                 (SELECT COUNT(*) FROM payments pv WHERE pv.appointment_id = a.id AND pv.verification_status = 'pending_verification') AS pending_n,

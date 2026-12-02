@@ -1222,3 +1222,789 @@
 .pay-qr-actions label.btn {
   cursor: pointer;
 }
+
+/* =====================================================================
+   Payment Management redesign: reference layout (scoped to .pay-app)
+   ===================================================================== */
+body.dash-body .pay-app [hidden] {
+  display: none !important;
+}
+body.dash-body .pay-app {
+  --pay-plum: #49364F;
+  --pay-rose-soft: #FFF1F8;
+  gap: 24px;
+}
+
+/* A. Hero */
+body.dash-body .pay-app .pay-hero {
+  align-items: center;
+  gap: 24px 32px;
+  padding: 28px 32px;
+  border: 1px solid var(--blush);
+  border-radius: 20px;
+  background: linear-gradient(115deg, #FFFFFF 0%, #FFF3F9 42%, #F9D6E6 100%);
+  box-shadow: 0 10px 30px rgba(152, 107, 194, 0.10);
+}
+body.dash-body .pay-app .pay-hero-text > .label-small {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--pay-plum);
+}
+body.dash-body .pay-app .pay-hero .page-title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.15;
+  color: var(--pay-plum);
+}
+body.dash-body .pay-app .pay-hero .page-sub {
+  max-width: 520px;
+  margin-top: 12px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--pay-plum);
+  opacity: 0.88;
+}
+body.dash-body .pay-app .pay-terminal {
+  background: rgba(231, 198, 143, 0.38);
+  color: #6B4A0E;
+  border: 1px solid rgba(231, 198, 143, 0.7);
+}
+body.dash-body .pay-app .pay-hero-actions {
+  gap: 12px;
+}
+body.dash-body .pay-app .pay-hero .btn-outline,
+body.dash-body .pay-app .pay-protocol {
+  background: #FFFFFF;
+  border-color: var(--blush);
+}
+body.dash-body .pay-app .pay-hero .btn,
+body.dash-body .pay-app .pay-protocol {
+  white-space: nowrap;
+}
+
+/* C. KPI cards */
+body.dash-body .pay-app .pay-stats {
+  gap: 18px;
+}
+body.dash-body .pay-app .pay-stat {
+  padding: 20px 22px;
+  border-radius: 18px;
+  border-color: var(--blush);
+  background: #FFFFFF;
+}
+body.dash-body .pay-app .pay-stat-gold {
+  background: linear-gradient(160deg, #FFFDF8 0%, #FFF3DC 100%);
+  border-color: var(--champagne);
+}
+body.dash-body .pay-app .pay-stat-top .label-small {
+  color: var(--pay-plum);
+}
+body.dash-body .pay-app .pay-stat-val {
+  color: var(--pay-plum);
+}
+
+/* D. Online Payments + Escrow */
+body.dash-body .pay-app .pay-grid {
+  grid-template-columns: minmax(0, 1.86fr) minmax(300px, 1fr);
+  gap: 22px;
+  align-items: stretch;
+}
+body.dash-body .pay-app .pay-pv,
+body.dash-body .pay-app .pay-table-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 26px 0 0;
+  border-radius: 20px;
+  border-color: var(--blush);
+}
+body.dash-body .pay-app .pay-pv {
+  margin-bottom: 0;
+}
+body.dash-body .pay-app .pay-card-head {
+  padding: 0 28px;
+}
+body.dash-body .pay-app .pay-card-head-inner .label-small {
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--pay-plum);
+}
+body.dash-body .pay-app .pay-card-head-inner .card-title {
+  margin: 0;
+  font-size: 26px;
+  color: var(--pay-plum);
+}
+body.dash-body .pay-app .pv-title-row {
+  gap: 4px;
+}
+body.dash-body .pay-app .pv-count {
+  margin-left: 4px;
+}
+body.dash-body .pay-app .pv-setup {
+  margin: 16px 28px 24px;
+}
+
+/* tabs (both tab bars) */
+body.dash-body .pay-app .pay-tabs {
+  gap: 4px;
+  margin: 20px 28px 0;
+  padding: 5px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pay-rose-soft);
+  scrollbar-width: thin;
+}
+body.dash-body .pay-app .pv-tabs {
+  flex-wrap: nowrap;
+  width: auto;
+  max-width: none;
+}
+body.dash-body .pay-app .pv-tabs .pay-tab {
+  flex: 1 1 auto;
+  text-align: center;
+}
+body.dash-body .pay-app .pay-tab {
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-weight: 500;
+  color: var(--pay-plum);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+body.dash-body .pay-app .pay-tab:hover:not(.is-active) {
+  background: rgba(244, 190, 213, 0.35);
+}
+body.dash-body .pay-app .pay-tab:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+body.dash-body .pay-app .pay-tab.is-active {
+  background: var(--purple);
+  color: #FFFFFF;
+  box-shadow: 0 6px 14px rgba(152, 107, 194, 0.30);
+}
+body.dash-body .pay-app .pay-tab b,
+body.dash-body .pv-tabs .pay-tab b {
+  margin-left: 3px;
+  font-size: inherit;
+  font-weight: inherit;
+  opacity: 1;
+}
+body.dash-body .pay-app .pay-tab b::before {
+  content: "(";
+}
+body.dash-body .pay-app .pay-tab b::after {
+  content: ")";
+}
+
+/* tables */
+body.dash-body .pay-app .pay-table-wrap,
+body.dash-body .pay-app .pv-wrap {
+  border-top: 0;
+  margin: 20px 0 0;
+  padding: 0 28px;
+  overflow-x: auto;
+  overflow-y: auto;
+}
+body.dash-body .pay-app .pay-table-card .pay-table-wrap {
+  max-height: 460px;
+}
+body.dash-body .pay-app .pv-wrap {
+  flex: 1 1 auto;
+  max-height: 460px;
+}
+body.dash-body .pay-app .pay-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 14px 12px;
+  background: var(--pay-rose-soft);
+  border-top: 1px solid var(--blush);
+  border-bottom: 1px solid var(--blush);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--pay-plum);
+}
+body.dash-body .pay-app .pay-table .pay-sort {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+body.dash-body .pay-app .pv-table {
+  min-width: 600px;
+}
+body.dash-body .pay-app .pv-table td {
+  white-space: normal;
+  vertical-align: top;
+}
+body.dash-body .pay-app .pv-table td .pay-sub,
+body.dash-body .pay-app .pv-table td .pv-resub,
+body.dash-body .pay-app .pv-table td .pay-badge {
+  display: block;
+  width: fit-content;
+  margin-top: 3px;
+}
+body.dash-body .pay-app .pv-table td.num .pay-sub {
+  margin-left: auto;
+}
+body.dash-body .pay-app .pv-table .pv-ref {
+  overflow-wrap: anywhere;
+}
+body.dash-body .pay-app .pv-table .pay-actions {
+  white-space: nowrap;
+}
+body.dash-body .pay-app .pv-table .pay-actions .btn + .btn {
+  margin-left: 6px;
+}
+
+/* empty states */
+body.dash-body .pay-app .pay-empty {
+  gap: 6px;
+  padding: 40px 16px 46px;
+  text-align: center;
+}
+body.dash-body .pay-app .pay-empty::before {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 24 24' fill='none' stroke='%23986BC2' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3Cpath d='M9 13h6M9 17h6M9 9h2'/%3E%3C/svg%3E") center / 64px 64px no-repeat;
+}
+body.dash-body .pay-app .pv-empty::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 24 24' fill='none' stroke='%23986BC2' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2.5'/%3E%3Cpath d='M3 9h18'/%3E%3Cpath d='M7 14h5M7 17h3'/%3E%3Ccircle cx='16.5' cy='15' r='2'/%3E%3Cpath d='M8 2v3M16 2v3'/%3E%3C/svg%3E");
+}
+body.dash-body .pay-app .pay-empty strong {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--pay-plum);
+}
+body.dash-body .pay-app .pay-empty .pay-empty-msg {
+  margin-top: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+body.dash-body .pay-app .pay-empty:not(.pv-empty):not(#payEmpty) {
+  padding: 24px 16px;
+}
+body.dash-body .pay-app .pay-empty:not(.pv-empty):not(#payEmpty)::before {
+  display: none;
+}
+
+/* escrow card */
+body.dash-body .pay-app .pay-side {
+  gap: 0;
+}
+body.dash-body .pay-app .pay-escrow {
+  flex: 1 1 auto;
+  gap: 16px;
+  padding: 24px;
+  border-radius: 20px;
+  border-color: var(--blush);
+}
+body.dash-body .pay-app .pay-escrow .card-title {
+  font-size: 21px;
+  color: var(--purple);
+}
+body.dash-body .pay-app .pay-escrow-ico {
+  border-radius: 12px;
+}
+body.dash-body .pay-app .pay-escrow-text {
+  line-height: 1.6;
+  color: var(--pay-plum);
+}
+body.dash-body .pay-app .pay-grace {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #FFF5E0;
+  line-height: 1.55;
+}
+body.dash-body .pay-app .pay-esc-list {
+  gap: 10px;
+  margin-top: 2px;
+}
+body.dash-body .pay-app .pay-esc-list dd {
+  color: var(--pay-plum);
+}
+body.dash-body .pay-app .pay-escrow .pay-wide {
+  margin-top: auto;
+  justify-content: center;
+  color: var(--purple);
+  border-color: var(--purple);
+  background: #FFFFFF;
+}
+
+/* E. Ledger */
+body.dash-body .pay-app .pay-filters {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(180px, 1.7fr) minmax(150px, 1.2fr) minmax(150px, 1.2fr);
+  gap: 12px;
+  align-items: center;
+  padding: 20px 28px 0;
+}
+body.dash-body .pay-app .pay-filters .ctl,
+body.dash-body .pay-app .pay-search {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  height: 44px;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+body.dash-body .pay-app #fChannel,
+body.dash-body .pay-app #fService {
+  max-width: none;
+}
+body.dash-body .pay-app .pay-custom {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 12px;
+}
+body.dash-body .pay-app .pay-custom .ctl {
+  flex: 1;
+}
+body.dash-body .pay-app .pay-table-card .table-foot {
+  margin: 8px 28px 28px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--pay-rose-soft);
+  color: var(--pay-plum);
+}
+body.dash-body .pay-app .pay-table-card .pay-table {
+  min-width: 860px;
+}
+
+/* F. Promo banner */
+body.dash-body .pay-app .pay-promo {
+  gap: 20px;
+  padding: 18px 26px;
+  border-radius: 18px;
+  border-color: var(--blush);
+}
+body.dash-body .pay-app .pay-promo-ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(231, 198, 143, 0.35);
+  color: #8A5F1C;
+}
+body.dash-body .pay-app .pay-promo-title {
+  font-size: 19px;
+}
+body.dash-body .pay-app .pay-promo .btn-soft {
+  flex: none;
+  border: 1px solid var(--blush);
+  background: var(--pay-rose-soft);
+  color: var(--purple);
+}
+/* =====================================================================
+   Final polish: Online Payments table, escrow spacing, ledger, responsive
+   ===================================================================== */
+body.dash-body .pay-app .pv-tabs {
+  gap: 2px;
+  overflow-x: auto;
+}
+body.dash-body .pay-app .pv-tabs .pay-tab {
+  padding: 9px 12px;
+  font-size: 13px;
+  flex: 1 1 auto;
+}
+body.dash-body .pay-app .pay-tab.is-active {
+  background: var(--purple);
+  color: #FFFFFF;
+}
+body.dash-body .pay-app .pay-tab[aria-selected="true"]:not(.is-active) {
+  background: transparent;
+}
+body.dash-body .pay-app .pv-wrap.is-loading {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+body.dash-body .pay-app .pv-table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+}
+body.dash-body .pay-app .pv-table th:nth-child(1) { width: 16%; }
+body.dash-body .pay-app .pv-table th:nth-child(2) { width: 10%; }
+body.dash-body .pay-app .pv-table th:nth-child(3) { width: 19%; }
+body.dash-body .pay-app .pv-table th:nth-child(4) { width: 14%; }
+body.dash-body .pay-app .pv-table th:nth-child(5) { width: 12%; }
+body.dash-body .pay-app .pv-table th:nth-child(6) { width: 15%; }
+body.dash-body .pay-app .pv-table th:nth-child(7) { width: 14%; }
+body.dash-body .pay-app .pv-table th,
+body.dash-body .pay-app .pv-table td {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+body.dash-body .pay-app .pv-table th:first-child,
+body.dash-body .pay-app .pv-table td:first-child {
+  padding-left: 12px;
+}
+body.dash-body .pay-app .pv-table th:last-child,
+body.dash-body .pay-app .pv-table td:last-child {
+  padding-right: 12px;
+}
+body.dash-body .pay-app .pv-table td {
+  padding-top: 14px;
+  padding-bottom: 14px;
+  font-size: 13px;
+}
+body.dash-body .pay-app .pv-table td:first-child strong {
+  font-size: 13.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+body.dash-body .pay-app .pv-table td:nth-child(2) {
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--pay-plum);
+  font-variant-numeric: tabular-nums;
+}
+body.dash-body .pay-app .pv-table td.num {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+body.dash-body .pay-app .pv-table td.num .pay-sub {
+  white-space: nowrap;
+}
+body.dash-body .pay-app .pv-table td .pay-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+body.dash-body .pay-app .pv-table td .pay-badge {
+  white-space: normal;
+  padding: 3px 9px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+body.dash-body .pay-app .pv-table .pv-ref,
+body.dash-body .pay-app .pv-table td.pv-date {
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+body.dash-body .pay-app .pv-table .pv-code {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+body.dash-body .pay-app .pv-table .pv-date {
+  white-space: normal;
+  color: var(--gray);
+  font-size: 11.5px;
+}
+body.dash-body .pay-app .pv-table td.pv-date {
+  color: var(--pay-plum);
+  font-size: 12px;
+}
+body.dash-body .pay-app .pv-table .pay-actions {
+  display: table-cell;
+  text-align: right;
+}
+body.dash-body .pay-app .pv-table .pay-actions .btn {
+  display: block;
+  width: 100%;
+  max-width: 108px;
+  margin: 0 0 6px auto;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+body.dash-body .pay-app .pv-table .pay-actions .btn + .btn {
+  margin-left: auto;
+}
+body.dash-body .pay-app .pv-table .pay-actions .btn:last-child {
+  margin-bottom: 0;
+}
+body.dash-body .pay-app .pv-table .pv-note-row td {
+  padding-top: 0;
+  white-space: normal;
+}
+
+body.dash-body .pay-app .pay-escrow {
+  gap: 20px;
+}
+body.dash-body .pay-app .pay-escrow-head {
+  margin-bottom: 0;
+}
+body.dash-body .pay-app .pay-escrow-text,
+body.dash-body .pay-app .pay-grace p {
+  margin: 0;
+}
+body.dash-body .pay-app .pay-grace-title {
+  margin-bottom: 6px;
+}
+body.dash-body .pay-app .pay-esc-list {
+  gap: 0;
+  margin: 6px 0 0;
+  border-top: 1px solid var(--blush);
+}
+body.dash-body .pay-app .pay-esc-list div {
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid #F6E8F1;
+}
+body.dash-body .pay-app .pay-esc-list dt {
+  margin: 0;
+  flex: 0 0 auto;
+}
+body.dash-body .pay-app .pay-esc-list dd {
+  margin: 0;
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+body.dash-body .pay-app .pay-escrow .pay-wide {
+  margin-top: auto;
+}
+
+body.dash-body .pay-app .pay-table-card .pay-tabs {
+  margin-top: 22px;
+}
+body.dash-body .pay-app .pay-table-card .pay-tab {
+  padding: 10px 18px;
+}
+body.dash-body .pay-app .pay-table-card .pay-filters {
+  padding-top: 18px;
+}
+body.dash-body .pay-app .pay-filters .ctl,
+body.dash-body .pay-app .pay-search input {
+  font-size: 13.5px;
+}
+body.dash-body .pay-app .pay-table-card .pay-table-wrap {
+  margin-top: 18px;
+}
+body.dash-body .pay-app .pay-table-card .pay-table {
+  table-layout: fixed;
+  min-width: 0;
+}
+body.dash-body .pay-app .pay-table-card .pay-table th:nth-child(1) { width: 14%; }
+body.dash-body .pay-app .pay-table-card .pay-table th:nth-child(2) { width: 31%; }
+body.dash-body .pay-app .pay-table-card .pay-table th:nth-child(3) { width: 10%; }
+body.dash-body .pay-app .pay-table-card .pay-table th:nth-child(4) { width: 10%; }
+body.dash-body .pay-app .pay-table-card .pay-table th:nth-child(5) { width: 9%; }
+body.dash-body .pay-app .pay-table-card .pay-table th:nth-child(6) { width: 10%; }
+body.dash-body .pay-app .pay-table-card .pay-table th:nth-child(7) { width: 8%; }
+body.dash-body .pay-app .pay-table-card .pay-table th:nth-child(8) { width: 8%; }
+body.dash-body .pay-app .pay-table-card .pay-table th,
+body.dash-body .pay-app .pay-table-card .pay-table td {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+body.dash-body .pay-app .pay-table-card .pay-table th:first-child,
+body.dash-body .pay-app .pay-table-card .pay-table td:first-child {
+  padding-left: 12px;
+}
+body.dash-body .pay-app .pay-table-card .pay-table th:last-child,
+body.dash-body .pay-app .pay-table-card .pay-table td:last-child {
+  padding-right: 12px;
+}
+body.dash-body .pay-app .pay-table-card .pay-table th.num {
+  text-align: right;
+}
+body.dash-body .pay-app .pay-table-card .pay-table th.num .pay-sort {
+  justify-content: flex-end;
+}
+body.dash-body .pay-app .pay-table-card .pay-table td.num {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+body.dash-body .pay-app .pay-table-card .pay-table td .pay-inv {
+  max-width: 100%;
+}
+body.dash-body .pay-app .pay-table-card .pay-table td:nth-child(2) strong {
+  overflow-wrap: anywhere;
+}
+body.dash-body .pay-app .pay-table-card .pay-table td .pay-sub {
+  overflow-wrap: anywhere;
+}
+body.dash-body .pay-app .pay-table-card .pay-chan {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.dash-body .pay-app .pay-table-card .pay-badge {
+  min-width: 58px;
+  text-align: center;
+}
+body.dash-body .pay-app .pay-table-card .pay-actions {
+  text-align: center;
+}
+body.dash-body .pay-app .pay-table-card .pay-actions .btn {
+  min-width: 64px;
+  padding: 6px 12px;
+}
+body.dash-body .pay-app .pay-table-card .pay-icon-link {
+  margin-top: 6px;
+}
+body.dash-body .pay-app #payEmpty {
+  padding: 36px 16px 40px;
+}
+
+@media (max-width: 1500px) {
+  body.dash-body .pay-app .pv-table {
+    min-width: 660px;
+  }
+  body.dash-body .pay-app .pay-grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+@media (max-width: 1180px) {
+  body.dash-body .pay-app .pay-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.dash-body .pay-app .pay-table-card .pay-table {
+    min-width: 900px;
+  }
+  body.dash-body .pay-app .pay-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body.dash-body .pay-app .pay-escrow .pay-wide {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 900px) {
+  body.dash-body .pay-app .pv-table {
+    min-width: 720px;
+  }
+}
+@media (max-width: 760px) {
+  body.dash-body .pay-app .pay-pv,
+  body.dash-body .pay-app .pay-table-card {
+    padding-top: 20px;
+  }
+  body.dash-body .pay-app .pay-card-head,
+  body.dash-body .pay-app .pay-filters {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  body.dash-body .pay-app .pay-card-head-inner .card-title {
+    font-size: 22px;
+  }
+  body.dash-body .pay-app .pay-tabs {
+    margin-left: 16px;
+    margin-right: 16px;
+    max-width: calc(100% - 32px);
+    overflow-x: auto;
+  }
+  body.dash-body .pay-app .pay-table-wrap,
+  body.dash-body .pay-app .pv-wrap {
+    margin-top: 16px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  body.dash-body .pay-app .pay-table-card .table-foot {
+    margin: 8px 16px 20px;
+    padding: 14px 16px;
+  }
+  body.dash-body .pay-app .pv-setup {
+    margin: 16px 16px 20px;
+  }
+  body.dash-body .pay-app .pay-escrow {
+    padding: 20px 16px;
+  }
+}
+@media (max-width: 640px) {
+  body.dash-body .pay-app .pay-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.dash-body .pay-app .pay-custom {
+    flex-direction: column;
+  }
+  body.dash-body .pay-app .pv-tabs .pay-tab {
+    flex: 0 0 auto;
+  }
+}
+
+/* =====================================================================
+   Five KPI cards: Active Folios + Outstanding Balances
+   ===================================================================== */
+body.dash-body .pay-app .pay-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+body.dash-body .pay-app .pay-stat {
+  padding: 20px 18px;
+}
+body.dash-body .pay-app .pay-stat-val {
+  font-size: 30px;
+}
+body.dash-body .pay-app .pay-stat-active {
+  background: #FFFFFF;
+  border-color: var(--lavender);
+}
+body.dash-body .pay-app .pay-stat-active .pay-stat-ico {
+  background: rgba(197, 160, 221, 0.35);
+  color: var(--purple);
+}
+body.dash-body .pay-app .pay-stat-balance {
+  background: #FFFFFF;
+  border-color: var(--champagne);
+}
+body.dash-body .pay-app .pay-stat-balance .pay-stat-ico {
+  background: rgba(231, 198, 143, 0.45);
+  color: #8A5F1C;
+}
+.pay-chip-lav {
+  background: rgba(197, 160, 221, 0.3);
+  color: #5B3A85;
+}
+@media (max-width: 1480px) {
+  body.dash-body .pay-app .pay-stat-val {
+    font-size: 27px;
+  }
+}
+@media (max-width: 1280px) {
+  body.dash-body .pay-app .pay-stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  body.dash-body .pay-app .pay-stats > .pay-stat {
+    grid-column: span 2;
+  }
+  body.dash-body .pay-app .pay-stats > .pay-stat:nth-child(n+4) {
+    grid-column: span 3;
+  }
+  body.dash-body .pay-app .pay-stat-val {
+    font-size: 30px;
+  }
+}
+@media (max-width: 760px) {
+  body.dash-body .pay-app .pay-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body.dash-body .pay-app .pay-stats > .pay-stat,
+  body.dash-body .pay-app .pay-stats > .pay-stat:nth-child(n+4) {
+    grid-column: span 1;
+  }
+  body.dash-body .pay-app .pay-stats > .pay-stat:last-child {
+    grid-column: 1 / -1;
+  }
+  body.dash-body .pay-app .pay-stat-val {
+    font-size: 24px;
+  }
+}
+@media (max-width: 480px) {
+  body.dash-body .pay-app .pay-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.dash-body .pay-app .pay-stats > .pay-stat,
+  body.dash-body .pay-app .pay-stats > .pay-stat:last-child {
+    grid-column: 1 / -1;
+  }
+  body.dash-body .pay-app .pay-stat-val {
+    font-size: 28px;
+  }
+}

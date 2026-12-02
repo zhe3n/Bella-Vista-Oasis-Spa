@@ -56,34 +56,67 @@
     var rejecting = false;
 
     var EMPTY = {
-        all: 'No online payment submissions yet.',
-        pending_verification: 'No payments are waiting for verification.',
-        approved: 'No approved online payments yet.',
-        rejected: 'No rejected online payments.',
-        paid_full: 'No appointments are paid in full yet.',
-        pay_at_spa: 'No appointments are waiting to pay at the spa.'
+        all: ['No online payments', 'There are no online payment submissions yet.'],
+        pending_verification: ['No pending verifications', 'There are no payment submissions for approval.'],
+        approved: ['No approved payments', 'No online payments have been approved yet.'],
+        rejected: ['No rejected payments', 'No online payments have been rejected.'],
+        paid_full: ['No paid-in-full appointments', 'No appointments are paid in full yet.'],
+        pay_at_spa: ['No pay-at-spa appointments', 'No appointments are waiting to pay at the spa.']
     };
     var LABEL = { pending_verification: 'Pending Verification', approved: 'Approved', rejected: 'Rejected' };
-    var PAY_HEAD = ['Customer', 'Appt ID', 'Service', 'Total', 'Option', 'Expected', 'Submitted', 'Method', 'Reference No.', 'Screenshot', 'Date', 'Action'];
-    var PAY_HEAD_NUM = [3, 5, 6, 11];
-    var APPT_HEAD = ['Customer', 'Appt ID', 'Service', 'Booking', 'Payment', 'Total', 'Paid', 'Balance', 'Last payment', 'Action'];
-    var APPT_HEAD_NUM = [5, 6, 7, 9];
+    var TITLE = {
+        all: 'All Online Payments',
+        pending_verification: 'Pending Verification',
+        approved: 'Approved Payments',
+        rejected: 'Rejected Payments',
+        paid_full: 'Paid in Full',
+        pay_at_spa: 'Pay at Spa'
+    };
+    var reqSeq = 0;
+    var PAY_HEAD = ['Customer', 'Appt ID', 'Service', 'Amount', 'Method', 'Reference', 'Action'];
+    var PAY_HEAD_NUM = [3, 6];
+    var APPT_HEAD = ['Customer', 'Appt ID', 'Service', 'Amount', 'Method', 'Reference', 'Action'];
+    var APPT_HEAD_NUM = [3, 6];
+
+    function syncHead() {
+        var n = Number(state.counts[state.status]) || 0;
+        var h = $('#pvTitle');
+        if (h) { h.textContent = TITLE[state.status] || 'Online Payments'; }
+        var b = $('#pvBadge');
+        b.textContent = n;
+        b.classList.toggle('is-zero', n <= 0);
+        $$('#pvTabs .pay-tab').forEach(function (t) {
+            var on = t.getAttribute('data-pv-status') === state.status;
+            t.classList.toggle('is-active', on);
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+    }
 
     function setCounts(c) {
-        state.counts = c || {};
+        c = c || {};
+        state.counts = c;
         $('#pvCntAll').textContent = c.all || 0;
         $('#pvCntPending').textContent = c.pending_verification || 0;
         $('#pvCntApproved').textContent = c.approved || 0;
         $('#pvCntRejected').textContent = c.rejected || 0;
         $('#pvCntPaid').textContent = c.paid_full || 0;
         $('#pvCntSpa').textContent = c.pay_at_spa || 0;
-        var b = $('#pvBadge');
-        b.textContent = c.pending_verification || 0;
-        b.classList.toggle('is-zero', !(c.pending_verification > 0));
+        syncHead();
     }
 
     function td(text, cls) { return el('td', cls || '', text); }
     function badge(label, cls) { return el('span', 'pay-badge ' + cls, label); }
+    function stamp(host, text) {
+        var m = /^(.*?)\s+(\d{1,2}:\d{2}\s?[AP]M)$/.exec(String(text || ''));
+        if (!m) { host.appendChild(el('span', 'pay-sub pv-date', text || '—')); return; }
+        host.appendChild(el('span', 'pay-sub pv-date', m[1]));
+        host.appendChild(el('span', 'pay-sub pv-date', m[2]));
+    }
+    function apptLine(host, text, extra) {
+        var parts = String(text || '').split(' · ');
+        host.appendChild(el('span', 'pay-sub', parts.join(' · ')));
+        if (extra) { host.appendChild(el('span', 'pay-sub', extra)); }
+    }
     function statusText(s) { return String(s || '').replace(/_/g, ' ').replace(/^./, function (m) { return m.toUpperCase(); }); }
 
     function head(cols, nums) {
@@ -96,9 +129,7 @@
     }
 
     function renderPayments() {
-        var cols = PAY_HEAD.slice();
-        cols[10] = state.status === 'pending_verification' ? 'Submitted' : (state.status === 'all' ? 'Submitted · Status' : (state.status === 'approved' ? 'Approved' : 'Rejected'));
-        head(cols, PAY_HEAD_NUM);
+        head(PAY_HEAD, PAY_HEAD_NUM);
         state.rows.forEach(function (r) {
             var tr = el('tr');
             var c = el('td');
@@ -108,42 +139,31 @@
             tr.appendChild(td(r.code));
             c = el('td');
             c.appendChild(el('span', null, r.service));
-            c.appendChild(el('span', 'pay-sub', r.appt_date));
+            apptLine(c, r.appt_date);
             tr.appendChild(c);
-            tr.appendChild(td(money(r.total), 'num'));
-            tr.appendChild(td(r.type_label));
-            tr.appendChild(td(r.expected === null ? '—' : money(r.expected), 'num'));
-            tr.appendChild(td(money(r.submitted), 'num' + (r.mismatch ? ' is-mismatch' : '')));
+
+            c = el('td', 'num' + (r.mismatch ? ' is-mismatch' : ''));
+            c.appendChild(el('span', null, money(r.submitted)));
+            c.appendChild(el('span', 'pay-sub', r.expected === null ? r.type_label : r.type_label + ' · expected ' + money(r.expected)));
+            c.appendChild(el('span', 'pay-sub', 'Total ' + money(r.total)));
+            tr.appendChild(c);
+
             tr.appendChild(td(r.method));
-            tr.appendChild(td(r.reference, 'pv-ref'));
 
-            c = el('td');
-            if (r.has_proof && r.proof_url) {
-                var a = el('a', 'pv-thumb');
-                a.href = r.proof_url;
-                a.target = '_blank';
-                a.rel = 'noopener';
-                var img = el('img');
-                img.src = r.proof_url;
-                img.alt = 'Screenshot for ' + r.code;
-                img.loading = 'lazy';
-                a.appendChild(img);
-                a.appendChild(el('span', null, 'View'));
-                c.appendChild(a);
-            } else {
-                c.appendChild(el('span', 'pv-thumb is-missing', r.proof_url === null ? 'Restricted' : 'Missing'));
-            }
-            tr.appendChild(c);
-
-            c = el('td');
+            c = el('td', 'pv-ref');
+            c.appendChild(el('span', 'pv-code', r.reference));
+            var sub;
             if (state.status === 'pending_verification') {
-                c.appendChild(el('span', null, r.submitted_at));
+                sub = r.submitted_at;
             } else if (state.status === 'all') {
-                c.appendChild(el('span', null, r.submitted_at));
-                c.appendChild(badge(r.status_label, 'pv-' + r.status));
+                sub = r.submitted_at;
             } else {
-                c.appendChild(el('span', null, r.verified_at || '—'));
-                c.appendChild(el('span', 'pay-sub', r.verified_by ? 'by ' + r.verified_by : ''));
+                sub = (r.verified_at || '—') + (r.verified_by ? ' · by ' + r.verified_by : '');
+            }
+            stamp(c, sub);
+            if (state.status === 'all') { c.appendChild(badge(r.status_label, 'pv-' + r.status)); }
+            if (!(r.has_proof && r.proof_url)) {
+                c.appendChild(el('span', 'pay-sub', r.proof_url === null ? 'Screenshot restricted' : 'Screenshot missing'));
             }
             tr.appendChild(c);
 
@@ -169,16 +189,23 @@
             tr.appendChild(td(r.code));
             c = el('td');
             c.appendChild(el('span', null, r.service));
-            c.appendChild(el('span', 'pay-sub', r.appt_date));
+            apptLine(c, r.appt_date, statusText(r.appt_status));
             tr.appendChild(c);
-            tr.appendChild(td(statusText(r.appt_status)));
+
+            c = el('td', 'num' + (r.balance > 0 ? ' is-mismatch' : ''));
+            c.appendChild(el('span', null, money(r.total)));
+            c.appendChild(el('span', 'pay-sub', 'Paid ' + money(r.paid)));
+            c.appendChild(el('span', 'pay-sub' + (r.balance > 0 ? ' pay-due-sub' : ''), 'Balance ' + money(r.balance)));
+            tr.appendChild(c);
+
             c = el('td');
             c.appendChild(badge(r.option, r.balance > 0 ? 'pv-pending_verification' : 'pv-approved'));
             tr.appendChild(c);
-            tr.appendChild(td(money(r.total), 'num'));
-            tr.appendChild(td(money(r.paid), 'num'));
-            tr.appendChild(td(money(r.balance), 'num' + (r.balance > 0 ? ' is-mismatch' : '')));
-            tr.appendChild(td(r.last_paid));
+
+            c = el('td', 'pv-ref');
+            stamp(c, r.last_paid);
+            tr.appendChild(c);
+
             c = el('td', 'num pay-actions');
             var v = el('button', 'btn btn-soft btn-sm', 'History');
             v.type = 'button';
@@ -209,22 +236,37 @@
 
     function render() {
         rowsEl.innerHTML = '';
-        emptyEl.textContent = EMPTY[state.status] || '';
+        var msg = EMPTY[state.status] || ['Nothing to show', ''];
+        emptyEl.innerHTML = '';
+        emptyEl.appendChild(el('strong', null, msg[0]));
+        emptyEl.appendChild(el('span', 'pay-empty-msg', msg[1]));
         emptyEl.hidden = state.rows.length > 0;
         if (state.kind === 'appts') { renderAppts(); } else { renderPayments(); }
     }
 
     function load(status) {
+        if (status && status !== state.status) {
+            rowsEl.innerHTML = '';
+            emptyEl.hidden = true;
+        }
         if (status) { state.status = status; }
-        $$('#pvTabs .pay-tab').forEach(function (t) { t.classList.toggle('is-active', t.getAttribute('data-pv-status') === state.status); });
+        var my = ++reqSeq;
+        var wrap = $('#pvWrap');
+        syncHead();
+        wrap.classList.add('is-loading');
         return api('/payments.php?action=pv_list&status=' + encodeURIComponent(state.status)).then(function (d) {
+            if (my !== reqSeq) { return; }
+            wrap.classList.remove('is-loading');
             if (!d.ok) { toast(d.error || 'Unable to load payment submissions.'); return; }
             state.rows = d.rows;
             state.kind = d.kind;
             state.canDecide = !!d.can_decide;
             setCounts(d.counts);
             render();
-        }).catch(function () { toast('Network error. Please try again.'); });
+        }).catch(function () {
+            if (my === reqSeq) { wrap.classList.remove('is-loading'); }
+            toast('Network error. Please try again.');
+        });
     }
 
     $$('#pvTabs .pay-tab').forEach(function (t) {

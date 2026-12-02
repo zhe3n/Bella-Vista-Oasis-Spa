@@ -324,7 +324,7 @@ function bill_summary(PDO $pdo): array
     $upc = $stmt->fetch();
     $depPct = (int)$upc['up'] > 0 ? (int)round(((int)$upc['dep'] / (int)$upc['up']) * 100) : 0;
 
-    $open = bill_open_tabs($pdo, $today);
+    $tabs = bill_open_tabs($pdo, $today);
 
     return [
         'gross'   => $gross,
@@ -332,7 +332,8 @@ function bill_summary(PDO $pdo): array
         'target'  => $cfg['target'],
         'settled' => ['count' => $settled, 'total' => $total, 'digital' => $digital, 'cash' => $cash, 'pct' => $total > 0 ? (int)round(($settled / $total) * 100) : 0],
         'escrow'  => ['amount' => (float)$esc['amt'], 'count' => (int)$esc['c'], 'pct' => $depPct],
-        'open'    => $open,
+        'active'      => $tabs['active'],
+        'outstanding' => $tabs['outstanding'],
         'date'    => date('M j, Y'),
     ];
 }
@@ -352,24 +353,19 @@ function bill_open_tabs(PDO $pdo, string $today): array
            AND a.payment_status IN ('pending', 'deposit')"
     );
     $stmt->execute([$today]);
-    $out = 0.0;
-    $active = 0;
-    $pending = 0;
+    $res = ['active' => ['amount' => 0.0, 'count' => 0], 'outstanding' => ['amount' => 0.0, 'count' => 0]];
     foreach ($stmt->fetchAll() as $r) {
         $net  = (float)$r['total_amount'] + (float)$r['addons'] - (float)$r['disc'];
         $recv = $r['ps'] === 'deposit' ? max((float)$r['valid'], (float)$r['downpayment_amount']) : (float)$r['valid'];
-        $bal  = max(0.0, $net - $recv);
+        $bal  = round(max(0.0, $net - $recv), 2);
         if ($bal <= 0) {
             continue;
         }
-        $out += $bal;
-        if ($r['st'] === 'completed') {
-            $pending++;
-        } else {
-            $active++;
-        }
+        $bucket = $r['st'] === 'completed' ? 'outstanding' : 'active';
+        $res[$bucket]['amount'] = round($res[$bucket]['amount'] + $bal, 2);
+        $res[$bucket]['count']++;
     }
-    return ['amount' => $out, 'active' => $active, 'pending' => $pending];
+    return $res;
 }
 
 function bill_figures(PDO $pdo, int $id, bool $lock = false): ?array
