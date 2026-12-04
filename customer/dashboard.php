@@ -5,7 +5,8 @@ require_once __DIR__ . '/includes/dashboard-data.php';
 
 $pdo = db();
 $cid = (int)$currentCustomer['id'];
-$first = explode(' ', trim((string)$currentCustomer['full_name']))[0];
+$cnParts = cname_parts($currentCustomer['first_name'] ?? null, $currentCustomer['last_name'] ?? null, $currentCustomer['full_name'] ?? null);
+$first = $cnParts['first'] !== '' ? explode(' ', $cnParts['first'])[0] : explode(' ', trim((string)$currentCustomer['full_name']))[0];
 
 // Auto-enroll customer if they don't have a membership yet
 cl_enroll_entry($pdo, $cid);
@@ -213,7 +214,7 @@ require __DIR__ . '/includes/header.php';
     'today' => date('Y-m-d'),
     'profileAction' => cu_url('/auth/profile-process.php'),
     'profile' => [
-        'full_name' => (string)$currentCustomer['full_name'], 'email' => (string)$currentCustomer['email'],
+        'full_name' => $cnParts['display'], 'first_name' => $cnParts['first'], 'last_name' => $cnParts['last'], 'email' => (string)$currentCustomer['email'],
         'phone' => (string)$currentCustomer['phone'], 'date_of_birth' => (string)($currentCustomer['date_of_birth'] ?? ''),
         'gender' => (string)($currentCustomer['gender'] ?? ''), 'address' => (string)($currentCustomer['address'] ?? ''),
         'photo' => $photoUrl, 'initials' => cd_initials((string)$currentCustomer['full_name']),

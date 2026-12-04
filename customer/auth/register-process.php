@@ -5,12 +5,14 @@ require_once __DIR__ . '/../includes/loyalty-data.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') cu_redirect('/register.php');
 
-$name = trim(preg_replace('/\s+/', ' ', (string)($_POST['full_name'] ?? '')));
+$first = trim((string)preg_replace('/\s+/u', ' ', (string)($_POST['first_name'] ?? '')));
+$last  = trim((string)preg_replace('/\s+/u', ' ', (string)($_POST['last_name'] ?? '')));
+$name  = $first . ' ' . $last;
 $email = strtolower(trim((string)($_POST['email'] ?? '')));
 $phone = cu_normalize_phone((string)($_POST['phone'] ?? ''));
 $password = (string)($_POST['password'] ?? '');
 $confirm = (string)($_POST['confirm_password'] ?? '');
-cu_set_old(['full_name' => $name, 'email' => $email, 'phone' => $phone]);
+cu_set_old(['first_name' => $first, 'last_name' => $last, 'email' => $email, 'phone' => $phone]);
 
 function reg_fail(string $message, array $errors = []): never
 {
@@ -22,7 +24,8 @@ function reg_fail(string $message, array $errors = []): never
 if (!csrf_verify()) reg_fail('Your session expired. Please try again.');
 
 $errors = [];
-if (mb_strlen($name) < 2 || mb_strlen($name) > 150) $errors['full_name'] = 'Enter your full name (2 to 150 characters).';
+if (mb_strlen($first) < 1 || mb_strlen($first) > 80) $errors['first_name'] = 'Enter your first name (up to 80 characters).';
+if (mb_strlen($last) < 1 || mb_strlen($last) > 80) $errors['last_name'] = 'Enter your last name (up to 80 characters).';
 if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) $errors['email'] = 'Enter a valid email address.';
 if (!preg_match('/^[0-9+()\-\s]{7,30}$/', $phone)) $errors['phone'] = 'Enter a valid phone number.';
 if (!password_is_strong($password)) $errors['password'] = 'Use at least 8 characters with upper case, lower case and a number.';
@@ -44,8 +47,8 @@ if ($st->fetch()) {
 
 try {
     $pdo->beginTransaction();
-    $pdo->prepare("INSERT INTO customers (full_name, email, phone, customer_status, registered_at, updated_at, password_hash) VALUES (?, ?, ?, 'active', ?, ?, ?)")
-        ->execute([$name, $email, $phone, now(), now(), password_hash($password, PASSWORD_DEFAULT)]);
+    $pdo->prepare("INSERT INTO customers (full_name, first_name, last_name, email, phone, customer_status, registered_at, updated_at, password_hash) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)")
+        ->execute([$name, $first, $last, $email, $phone, now(), now(), password_hash($password, PASSWORD_DEFAULT)]);
     $id = (int)$pdo->lastInsertId();
     $pdo->prepare('UPDATE customers SET membership_code = ? WHERE id = ?')->execute([sprintf('BV-%06d', $id), $id]);
     $pdo->prepare("INSERT INTO loyalty_transactions (transaction_code, customer_id, transaction_type, points, reference_type, reference_id, description, status) VALUES (?, ?, 'bonus', ?, 'welcome', ?, 'Welcome bonus for new guest profile', 'completed')")

@@ -21,7 +21,7 @@ $addr1 = cu_setting('address_line1');
         </li>
     </ul>
     <figure class="cu-promo">
-        <img src="<?= e(cu_url('/assets/images/spa-interior.png')) ?>" alt="Candles, frangipani flowers and herbal compress on a spa treatment table">
+        <img src="<?= e(cu_url('/assets/images/wellness-details.jpg')) ?>" alt="Candles, orchids and a herbal compress arranged on a spa treatment table" width="1536" height="1024" loading="lazy" onerror="this.hidden=true">
         <figcaption>&ldquo;Pure tranquility begins with a single intentional breath.&rdquo;</figcaption>
     </figure>
     <?php if ($hotline !== ''): ?>

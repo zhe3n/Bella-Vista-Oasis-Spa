@@ -118,7 +118,9 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                     </div>
                     <?php endif; ?>
                     <div class="bk-grid2">
-                        <div class="bk-field"><label for="gName">Full Legal Name</label><input id="gName" type="text" value="<?= e($me['full_name']) ?>" readonly></div>
+                        <?php $bkName = cname_parts($me['first_name'] ?? null, $me['last_name'] ?? null, $me['full_name'] ?? null); ?>
+                        <div class="bk-field"><label for="gFirst">First Name</label><input id="gFirst" type="text" value="<?= e($bkName['first']) ?>" readonly></div>
+                        <div class="bk-field"><label for="gName">Last Name</label><input id="gName" type="text" value="<?= e($bkName['last']) ?>" readonly></div>
                         <div class="bk-field"><label for="gPhone">Contact Telephone</label><input id="gPhone" type="tel" value="<?= e($me['phone']) ?>" readonly></div>
                         <div class="bk-field"><label for="gEmail">Electronic Mail Address</label><input id="gEmail" type="email" value="<?= e($me['email']) ?>" readonly></div>
                         <div class="bk-field"><label for="gMember">Membership ID</label><input id="gMember" type="text" value="<?= e((string)($me['membership_code'] ?? '')) ?>" readonly><?php if ($member && !empty($me['membership_code'])): ?><span class="bk-verified" title="Found in the membership records"><?= $memberOk ? '&#10003;' : '!' ?></span><?php endif; ?></div>

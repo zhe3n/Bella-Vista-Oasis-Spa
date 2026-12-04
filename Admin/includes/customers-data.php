@@ -849,8 +849,8 @@ function cm_walkin(PDO $pdo, array $in): array
     $stmt->execute([$serviceId]);
     $roomCode = strtoupper((string)$stmt->fetchColumn());
     if ($roomCode === '') { return $abort('The selected service no longer exists.'); }
-    $stmt = $pdo->prepare("SELECT id FROM rooms WHERE room_status <> 'maintenance' AND room_name LIKE ? ORDER BY id");
-    $stmt->execute([$roomCode . '-%']);
+    $stmt = $pdo->prepare("SELECT id FROM rooms WHERE room_status <> 'maintenance' AND (room_name = ? OR room_name LIKE ?) ORDER BY id");
+    $stmt->execute([$roomCode, $roomCode . '-%']);
     $rooms = $stmt->fetchAll(PDO::FETCH_COLUMN);
     $thers = $pdo->query("SELECT id FROM therapists WHERE availability_status <> 'on_leave' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
     if ($roomPick > 0) { $rooms = [$roomPick]; }

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/customer-name.php';
 
 function cu_url(string $path = ''): string { return BASE_URL . CUSTOMER_URL_SUFFIX . $path; }
 function cu_redirect(string $path): never { header('Location: ' . cu_url($path)); exit; }

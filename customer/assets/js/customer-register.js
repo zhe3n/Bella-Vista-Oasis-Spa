@@ -6,7 +6,8 @@
     var ok = true, f = form.elements;
     function fail(input, msg) { V.setError(input, msg); ok = false; }
     if (withProfile) {
-      if (f.full_name.value.trim().length < 2) fail(f.full_name, 'Enter your full name.'); else V.setError(f.full_name, '');
+      if (!f.first_name.value.trim()) fail(f.first_name, 'Enter your first name.'); else V.setError(f.first_name, '');
+      if (!f.last_name.value.trim()) fail(f.last_name, 'Enter your last name.'); else V.setError(f.last_name, '');
       if (!V.email(f.email.value.trim())) fail(f.email, 'Enter a valid email address.'); else V.setError(f.email, '');
       if (!V.phone(f.phone.value.trim())) fail(f.phone, 'Enter a valid phone number.'); else V.setError(f.phone, '');
     }

@@ -29,8 +29,8 @@ function sv_list(PDO $pdo): array
 {
     tg_ready($pdo);
     $sql = "SELECT s.id, s.service_name, s.room_code, s.description, s.duration, s.price, s.base_capacity, s.max_capacity, s.therapist_per_guest,
-                   (SELECT COUNT(*) FROM rooms r WHERE r.room_name LIKE CONCAT(s.room_code, '-%')) AS room_total,
-                   (SELECT COUNT(*) FROM rooms r WHERE r.room_name LIKE CONCAT(s.room_code, '-%') AND LOWER(r.room_status) NOT IN ('maintenance', 'cleaning')) AS room_open,
+                   (SELECT COUNT(*) FROM rooms r WHERE (r.room_name = s.room_code OR r.room_name LIKE CONCAT(s.room_code, '-%'))) AS room_total,
+                   (SELECT COUNT(*) FROM rooms r WHERE (r.room_name = s.room_code OR r.room_name LIKE CONCAT(s.room_code, '-%')) AND LOWER(r.room_status) NOT IN ('maintenance', 'cleaning')) AS room_open,
                    (SELECT COUNT(*) FROM appointments a WHERE a.service_id = s.id) AS bookings
             FROM services s
             ORDER BY s.id";
@@ -120,8 +120,8 @@ function sv_input(PDO $pdo, array $in, ?int $id): array
 
 function sv_chamber_warning(PDO $pdo, string $code): string
 {
-    $stmt = $pdo->prepare("SELECT COUNT(*) FROM rooms WHERE room_name LIKE CONCAT(?, '-%')");
-    $stmt->execute([$code]);
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM rooms WHERE (room_name = ? OR room_name LIKE CONCAT(?, '-%'))");
+    $stmt->execute([$code, $code]);
     if ((int)$stmt->fetchColumn() > 0) {
         return '';
     }

@@ -51,14 +51,18 @@ $cid = (int)$currentCustomer['id'];
 if (cu_rate_count('profile', (string)$cid, 60) >= 20) profile_done(false, 'Too many profile updates. Please try again later.');
 cu_rate_hit('profile', (string)$cid);
 
-$name    = trim((string)preg_replace('/\s+/', ' ', (string)($_POST['full_name'] ?? '')));
+$first   = trim((string)preg_replace('/\s+/u', ' ', (string)($_POST['first_name'] ?? '')));
+$last    = trim((string)preg_replace('/\s+/u', ' ', (string)($_POST['last_name'] ?? '')));
+$middle  = trim((string)preg_replace('/\s+/u', ' ', (string)($currentCustomer['middle_name'] ?? '')));
+$name    = trim($first . ' ' . $middle . ' ' . $last);
 $email   = strtolower(trim((string)($_POST['email'] ?? '')));
 $phone   = cu_normalize_phone((string)($_POST['phone'] ?? ''));
 $dob     = trim((string)($_POST['date_of_birth'] ?? ''));
 $gender  = trim((string)($_POST['gender'] ?? ''));
 $address = trim((string)preg_replace('/\s+/', ' ', (string)($_POST['address'] ?? '')));
 
-if (mb_strlen($name) < 2 || mb_strlen($name) > 150) profile_done(false, 'Enter your full name (2 to 150 characters).');
+if ($first === '' || mb_strlen($first) > 80) profile_done(false, 'Enter your first name (up to 80 characters).');
+if ($last === '' || mb_strlen($last) > 80) profile_done(false, 'Enter your last name (up to 80 characters).');
 if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) profile_done(false, 'Enter a valid email address.');
 if (!preg_match('/^[0-9+()\-\s]{7,30}$/', $phone)) profile_done(false, 'Enter a valid phone number.');
 
@@ -95,8 +99,8 @@ try {
         $photoValue = null;
     }
 
-    $pdo->prepare('UPDATE customers SET full_name = ?, email = ?, phone = ?, date_of_birth = ?, gender = ?, address = ?, profile_photo = ?, updated_at = ? WHERE id = ?')
-        ->execute([$name, $email, $phone, $dobValue, $gender !== '' ? $gender : null, $address !== '' ? $address : null, $photoValue, now(), $cid]);
+    $pdo->prepare('UPDATE customers SET full_name = ?, first_name = ?, last_name = ?, email = ?, phone = ?, date_of_birth = ?, gender = ?, address = ?, profile_photo = ?, updated_at = ? WHERE id = ?')
+        ->execute([$name, $first, $last, $email, $phone, $dobValue, $gender !== '' ? $gender : null, $address !== '' ? $address : null, $photoValue, now(), $cid]);
 } catch (Throwable $e) {
     if ($newPhoto !== null) profile_photo_drop($newPhoto);
     error_log('[BVO customer profile] ' . $e->getMessage());
@@ -104,5 +108,5 @@ try {
 }
 if ($oldPhoto !== '' && ($newPhoto !== null || $removePhoto)) profile_photo_drop($oldPhoto);
 
-$_SESSION['customer_name'] = $name;
+$_SESSION['customer_name'] = trim($first . ' ' . $last);
 profile_done(true, 'Your profile was updated.');

@@ -160,7 +160,8 @@
       if (removeBox) removeBox.checked = false;
       var r = new FileReader(); r.onload = function () { showPrev(r.result); }; r.readAsDataURL(file);
     });
-    f.appendChild(field('Full name', 'full_name', 'text', p.full_name, { required: 'required', maxlength: '150', autocomplete: 'name' }));
+    f.appendChild(field('First name', 'first_name', 'text', p.first_name, { required: 'required', maxlength: '80', autocomplete: 'given-name' }));
+    f.appendChild(field('Last name', 'last_name', 'text', p.last_name, { required: 'required', maxlength: '80', autocomplete: 'family-name' }));
     f.appendChild(field('Email address', 'email', 'email', p.email, { required: 'required', maxlength: '150', autocomplete: 'email' }));
     f.appendChild(field('Contact telephone', 'phone', 'tel', p.phone, { required: 'required', maxlength: '30', autocomplete: 'tel' }));
     f.appendChild(field('Date of birth', 'date_of_birth', 'date', p.date_of_birth, { max: data.today }));
@@ -173,7 +174,8 @@
     body.appendChild(f);
     f.addEventListener('submit', function (e) {
       var v = window.CuValidate, err = '';
-      if (f.full_name.value.trim().length < 2) err = 'Enter your full name.';
+      if (!f.first_name.value.trim()) err = 'Enter your first name.';
+      else if (!f.last_name.value.trim()) err = 'Enter your last name.';
       else if (v && !v.email(f.email.value.trim())) err = 'Enter a valid email address.';
       else if (v && !v.phone(f.phone.value.trim())) err = 'Enter a valid phone number.';
       else if (f.date_of_birth.value && f.date_of_birth.value > data.today) err = 'Date of birth cannot be in the future.';

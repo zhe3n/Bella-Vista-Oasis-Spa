@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 02, 2026 at 02:50 AM
+-- Generation Time: Dec 04, 2026 at 09:33 AM
 -- Server version: 10.11.16-MariaDB
 -- PHP Version: 8.5.12
 
@@ -146,31 +146,32 @@ CREATE TABLE `appointments` (
 --
 
 INSERT INTO `appointments` (`id`, `customer_id`, `service_id`, `room_id`, `therapist_id`, `appointment_date`, `start_time`, `end_time`, `appointment_status`, `payment_status`, `total_amount`, `guest_count`, `extra_person_fee`, `downpayment_amount`, `health_conditions`, `health_injuries`, `is_pregnant`, `cancelled_at`, `cancellation_forfeited`, `membership_discount`, `payment_choice`, `payment_choice_at`, `therapists_required`) VALUES
-(1, 1, 6, 11, 1, '2026-11-06', '13:00:00', '14:00:00', 'completed', 'paid', 800.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
-(2, 2, 9, 14, 2, '2026-11-07', '14:30:00', '15:30:00', 'completed', 'paid', 1800.00, 2, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 2),
-(3, 3, 10, 16, 3, '2026-11-08', '15:00:00', '16:30:00', 'completed', 'paid', 4000.00, 4, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 4),
-(4, 4, 6, 12, 4, '2026-11-09', '16:00:00', '17:00:00', 'completed', 'paid', 800.00, 1, 0.00, 0.00, 'None', 'Tight neck and shoulders', 0, NULL, 0, 0.00, NULL, NULL, 1),
-(5, 5, 10, 17, 5, '2026-11-09', '17:00:00', '18:30:00', 'completed', 'paid', 5500.00, 6, 1500.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 6),
-(6, 6, 6, 11, 6, '2026-11-10', '19:00:00', '20:00:00', 'no_show', 'pending', 800.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
-(7, 2, 9, 15, 2, '2026-11-10', '13:00:00', '14:00:00', 'completed', 'paid', 1800.00, 2, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 2),
-(8, 8, 6, 13, 1, '2026-11-11', '14:30:00', '15:30:00', 'completed', 'paid', 800.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
-(9, 9, 9, 14, 3, '2026-11-11', '17:30:00', '18:30:00', 'cancelled', 'refunded', 1800.00, 2, 0.00, 500.00, 'None', 'None', 0, '2026-11-10 10:00:00', 0, 0.00, NULL, NULL, 2),
-(10, 10, 6, 12, NULL, '2026-11-11', '19:00:00', '20:00:00', 'cancelled', 'deposit', 800.00, 1, 0.00, 300.00, 'None', 'None', 0, '2026-11-11 15:00:00', 1, 0.00, NULL, NULL, 1),
-(11, 2, 6, 11, 1, '2026-11-12', '13:00:00', '14:00:00', 'completed', 'paid', 800.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
-(12, 3, 10, 16, 2, '2026-11-19', '13:00:00', '14:30:00', 'cancelled', 'pending', 4000.00, 4, 0.00, 1000.00, 'None', 'None', 0, '2026-11-20 13:39:18', 0, 0.00, NULL, NULL, 4),
-(13, 4, 9, 14, 3, '2026-11-12', '14:30:00', '15:30:00', 'no_show', 'deposit', 1800.00, 2, 0.00, 500.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 2),
-(14, 5, 6, 12, 4, '2026-11-12', '16:00:00', '17:00:00', 'no_show', 'paid', 800.00, 1, 0.00, 0.00, 'Pregnant, second trimester', 'None', 1, NULL, 0, 0.00, NULL, NULL, 1),
-(15, 6, 10, 17, NULL, '2026-11-12', '17:00:00', '18:30:00', 'cancelled', 'pending', 4750.00, 5, 750.00, 0.00, 'None', 'None', 0, '2026-11-20 13:39:18', 0, 0.00, NULL, NULL, 5),
-(16, 7, 6, 13, NULL, '2026-11-12', '19:00:00', '20:00:00', 'cancelled', 'pending', 800.00, 1, 0.00, 0.00, 'High blood pressure', 'None', 0, '2026-11-20 13:39:18', 0, 0.00, NULL, NULL, 1),
-(17, 8, 9, 15, 5, '2026-11-12', '17:30:00', '18:30:00', 'no_show', 'deposit', 1800.00, 2, 0.00, 500.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 2),
-(18, 9, 6, 11, 1, '2026-11-13', '13:00:00', '14:00:00', 'no_show', 'deposit', 800.00, 1, 0.00, 200.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
-(19, 10, 9, 14, 2, '2026-11-13', '14:30:00', '15:30:00', 'no_show', 'paid', 1800.00, 2, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 2),
-(20, 1, 10, 16, 3, '2026-11-13', '17:00:00', '18:30:00', 'cancelled', 'pending', 4000.00, 4, 0.00, 0.00, 'None', 'None', 0, '2026-11-20 13:39:18', 0, 0.00, NULL, NULL, 4),
-(21, 3, 6, 12, NULL, '2026-11-13', '16:00:00', '17:00:00', 'cancelled', 'pending', 800.00, 1, 0.00, 0.00, 'None', 'Right shoulder strain', 0, '2026-11-20 13:39:18', 0, 0.00, NULL, NULL, 1),
-(22, 4, 10, 17, 4, '2026-11-14', '15:00:00', '16:30:00', 'completed', 'deposit', 5500.00, 6, 1500.00, 1500.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 6),
-(23, 2, 6, 13, 6, '2026-11-14', '19:00:00', '20:00:00', 'completed', 'pending', 800.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
-(24, 11, 6, 11, 1, '2026-12-01', '13:00:00', '14:00:00', 'no_show', 'pending', 678.03, 1, 0.00, 0.00, 'nq', 'nw', 0, NULL, 0, 20.97, 'pay_at_spa', '2026-11-30 22:08:39', 1),
-(25, 11, 6, 11, 1, '2026-12-02', '10:00:00', '11:00:00', 'completed', 'paid', 678.03, 1, 0.00, 0.00, 'NA', 'NA', 0, NULL, 0, 20.97, 'pay_at_spa', '2026-12-02 09:29:52', 1);
+(1, 1, 12, 18, 1, '2026-11-06', '13:00:00', '14:00:00', 'completed', 'paid', 800.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
+(2, 2, 15, 19, 2, '2026-11-07', '14:30:00', '15:30:00', 'completed', 'paid', 1800.00, 2, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 2),
+(3, 3, 16, 23, 3, '2026-11-08', '15:00:00', '16:30:00', 'completed', 'paid', 4000.00, 4, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 4),
+(4, 4, 12, 18, 4, '2026-11-09', '16:00:00', '17:00:00', 'completed', 'paid', 800.00, 1, 0.00, 0.00, 'None', 'Tight neck and shoulders', 0, NULL, 0, 0.00, NULL, NULL, 1),
+(5, 5, 16, 23, 5, '2026-11-09', '17:00:00', '18:30:00', 'completed', 'paid', 5500.00, 6, 1500.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 6),
+(6, 6, 12, 18, 6, '2026-11-10', '19:00:00', '20:00:00', 'no_show', 'pending', 800.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
+(7, 2, 15, 19, 2, '2026-11-10', '13:00:00', '14:00:00', 'completed', 'paid', 1800.00, 2, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 2),
+(8, 8, 12, 18, 1, '2026-11-11', '14:30:00', '15:30:00', 'completed', 'paid', 800.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
+(9, 9, 15, 19, 3, '2026-11-11', '17:30:00', '18:30:00', 'cancelled', 'refunded', 1800.00, 2, 0.00, 500.00, 'None', 'None', 0, '2026-11-10 10:00:00', 0, 0.00, NULL, NULL, 2),
+(10, 10, 12, 18, NULL, '2026-11-11', '19:00:00', '20:00:00', 'cancelled', 'deposit', 800.00, 1, 0.00, 300.00, 'None', 'None', 0, '2026-11-11 15:00:00', 1, 0.00, NULL, NULL, 1),
+(11, 2, 12, 18, 1, '2026-11-12', '13:00:00', '14:00:00', 'completed', 'paid', 800.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
+(12, 3, 16, 23, 2, '2026-11-19', '13:00:00', '14:30:00', 'cancelled', 'pending', 4000.00, 4, 0.00, 1000.00, 'None', 'None', 0, '2026-11-20 13:39:18', 0, 0.00, NULL, NULL, 4),
+(13, 4, 15, 19, 3, '2026-11-12', '14:30:00', '15:30:00', 'no_show', 'deposit', 1800.00, 2, 0.00, 500.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 2),
+(14, 5, 12, 18, 4, '2026-11-12', '16:00:00', '17:00:00', 'no_show', 'paid', 800.00, 1, 0.00, 0.00, 'Pregnant, second trimester', 'None', 1, NULL, 0, 0.00, NULL, NULL, 1),
+(15, 6, 16, 23, NULL, '2026-11-12', '17:00:00', '18:30:00', 'cancelled', 'pending', 4750.00, 5, 750.00, 0.00, 'None', 'None', 0, '2026-11-20 13:39:18', 0, 0.00, NULL, NULL, 5),
+(16, 7, 12, 18, NULL, '2026-11-12', '19:00:00', '20:00:00', 'cancelled', 'pending', 800.00, 1, 0.00, 0.00, 'High blood pressure', 'None', 0, '2026-11-20 13:39:18', 0, 0.00, NULL, NULL, 1),
+(17, 8, 15, 19, 5, '2026-11-12', '17:30:00', '18:30:00', 'no_show', 'deposit', 1800.00, 2, 0.00, 500.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 2),
+(18, 9, 12, 18, 1, '2026-11-13', '13:00:00', '14:00:00', 'no_show', 'deposit', 800.00, 1, 0.00, 200.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
+(19, 10, 15, 19, 2, '2026-11-13', '14:30:00', '15:30:00', 'no_show', 'paid', 1800.00, 2, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 2),
+(20, 1, 16, 23, 3, '2026-11-13', '17:00:00', '18:30:00', 'cancelled', 'pending', 4000.00, 4, 0.00, 0.00, 'None', 'None', 0, '2026-11-20 13:39:18', 0, 0.00, NULL, NULL, 4),
+(21, 3, 12, 18, NULL, '2026-11-13', '16:00:00', '17:00:00', 'cancelled', 'pending', 800.00, 1, 0.00, 0.00, 'None', 'Right shoulder strain', 0, '2026-11-20 13:39:18', 0, 0.00, NULL, NULL, 1),
+(22, 4, 16, 23, 4, '2026-11-14', '15:00:00', '16:30:00', 'completed', 'deposit', 5500.00, 6, 1500.00, 1500.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 6),
+(23, 2, 12, 18, 6, '2026-11-14', '19:00:00', '20:00:00', 'completed', 'pending', 800.00, 1, 0.00, 0.00, 'None', 'None', 0, NULL, 0, 0.00, NULL, NULL, 1),
+(24, 11, 12, 18, 1, '2026-12-01', '13:00:00', '14:00:00', 'no_show', 'pending', 678.03, 1, 0.00, 0.00, 'nq', 'nw', 0, NULL, 0, 20.97, 'pay_at_spa', '2026-11-30 22:08:39', 1),
+(25, 11, 12, 18, 1, '2026-12-02', '10:00:00', '11:00:00', 'completed', 'paid', 678.03, 1, 0.00, 0.00, 'NA', 'NA', 0, NULL, 0, 20.97, 'pay_at_spa', '2026-12-02 09:29:52', 1),
+(26, 11, 14, 21, 3, '2026-12-04', '17:00:00', '18:30:00', 'completed', 'pending', 1164.00, 1, 0.00, 0.00, 'NA', 'NA', 0, NULL, 0, 36.00, 'pay_at_spa', '2026-12-04 16:30:22', 1);
 
 -- --------------------------------------------------------
 
@@ -221,7 +222,9 @@ CREATE TABLE `appointment_checkins` (
 INSERT INTO `appointment_checkins` (`id`, `appointment_id`, `checkin_token_hash`, `token_expires_at`, `verification_status`, `verified_at`, `checkin_method`, `checkin_status`, `checked_in_at`, `checked_in_by`, `checked_in_flag`, `created_by`, `created_at`, `updated_at`) VALUES
 (1, 24, 'dd4de4aee7d97d21a4ee83bf27cb0857668f34f95b22f79fcb3ada64f2add606', '2026-12-01 14:00:00', 'invalid', NULL, 'qr', 'pending', NULL, NULL, NULL, NULL, '2026-11-30 22:11:58', '2026-12-01 20:51:58'),
 (2, 25, '2063b12092e76e4d9ab9041d8a38ea7d6e38fb47225cc6d3e0e3ed1104aa07d8', '2026-12-02 11:00:00', 'pending', NULL, 'qr', 'pending', NULL, NULL, NULL, NULL, '2026-12-02 09:30:30', '2026-12-02 09:30:30'),
-(3, 25, NULL, NULL, 'not_used', NULL, 'manual', 'checked_in', '2026-12-02 09:30:41', 1, 1, 1, '2026-12-02 09:30:41', '2026-12-02 09:30:41');
+(3, 25, NULL, NULL, 'not_used', NULL, 'manual', 'checked_in', '2026-12-02 09:30:41', 1, 1, 1, '2026-12-02 09:30:41', '2026-12-02 09:30:41'),
+(4, 26, '09d887b10626bb5dc299125477e1c58a40924e89b9954e20395b3fcff91957a4', '2026-12-04 18:30:00', 'pending', NULL, 'qr', 'pending', NULL, NULL, NULL, NULL, '2026-12-04 16:31:03', '2026-12-04 16:31:03'),
+(5, 26, NULL, NULL, 'not_used', NULL, 'manual', 'checked_in', '2026-12-04 16:31:29', 1, 1, 1, '2026-12-04 16:31:29', '2026-12-04 16:31:29');
 
 -- --------------------------------------------------------
 
@@ -245,7 +248,8 @@ CREATE TABLE `appointment_therapists` (
 
 INSERT INTO `appointment_therapists` (`id`, `appointment_id`, `guest_no`, `therapist_id`, `assigned_by`, `created_at`, `updated_at`) VALUES
 (1, 24, 1, 1, 1, '2026-11-30 14:11:31', '2026-11-30 14:11:31'),
-(2, 25, 1, 1, 1, '2026-12-02 01:30:24', '2026-12-02 01:30:24');
+(2, 25, 1, 1, 1, '2026-12-02 01:30:24', '2026-12-02 01:30:24'),
+(3, 26, 1, 3, 1, '2026-12-04 08:30:54', '2026-12-04 08:30:54');
 
 -- --------------------------------------------------------
 
@@ -268,7 +272,8 @@ CREATE TABLE `appointment_waivers` (
 
 INSERT INTO `appointment_waivers` (`id`, `appointment_id`, `customer_id`, `waiver_version`, `consent_status`, `accepted_at`) VALUES
 (1, 24, 11, '2026.1', 'accepted', '2026-11-30 22:08:35'),
-(2, 25, 11, '2026.1', 'accepted', '2026-12-02 09:29:49');
+(2, 25, 11, '2026.1', 'accepted', '2026-12-02 09:29:49'),
+(3, 26, 11, '2026.1', 'accepted', '2026-12-04 16:30:20');
 
 -- --------------------------------------------------------
 
@@ -313,7 +318,9 @@ CREATE TABLE `checkin_activity_logs` (
 INSERT INTO `checkin_activity_logs` (`id`, `appointment_id`, `activity_type`, `activity_details`, `processed_by`, `ip_address`, `created_at`) VALUES
 (1, 24, 'qr_generated', 'QR code issued, valid until Dec 1, 2:00 PM.', NULL, '::1', '2026-11-30 22:11:58'),
 (2, 25, 'qr_generated', 'QR code issued, valid until Dec 2, 11:00 AM.', NULL, '::1', '2026-12-02 09:30:31'),
-(3, 25, 'manual_checkin', 'BVO-0025: guest checked in manually after identity check.', 1, '::1', '2026-12-02 09:30:41');
+(3, 25, 'manual_checkin', 'BVO-0025: guest checked in manually after identity check.', 1, '::1', '2026-12-02 09:30:41'),
+(4, 26, 'qr_generated', 'QR code issued, valid until Dec 4, 6:30 PM.', NULL, '::1', '2026-12-04 16:31:03'),
+(5, 26, 'manual_checkin', 'BVO-0026: guest checked in manually after identity check.', 1, '::1', '2026-12-04 16:31:30');
 
 -- --------------------------------------------------------
 
@@ -357,7 +364,7 @@ CREATE TABLE `climate_settings` (
 --
 
 INSERT INTO `climate_settings` (`id`, `minimum_temperature`, `maximum_temperature`, `minimum_humidity`, `maximum_humidity`, `updated_at`) VALUES
-(1, 22.0, 26.0, 40.0, 60.0, '2026-11-18 13:49:39');
+(1, 22.0, 26.0, 40.0, 60.0, '2026-12-04 06:34:14');
 
 -- --------------------------------------------------------
 
@@ -431,7 +438,7 @@ INSERT INTO `customers` (`id`, `full_name`, `first_name`, `middle_name`, `last_n
 (8, 'Diego Alvarez', NULL, NULL, NULL, 'diego.alvarez@example.com', '0917 555 0108', NULL, NULL, NULL, NULL, 'active', '2026-11-06 00:00:00', NULL, NULL, NULL, NULL, NULL, 'BV-000008', NULL),
 (9, 'Priya Nair', NULL, NULL, NULL, 'priya.nair@example.com', '0917 555 0109', NULL, NULL, NULL, NULL, 'active', '2026-11-05 00:00:00', NULL, NULL, NULL, NULL, NULL, 'BV-000009', NULL),
 (10, 'Olivia Bennett', NULL, NULL, NULL, 'olivia.bennett@example.com', '0917 555 0110', NULL, NULL, NULL, NULL, 'active', '2026-11-04 00:00:00', NULL, NULL, NULL, NULL, NULL, 'BV-000010', NULL),
-(11, 'TRIGGER_ H4PPY', NULL, NULL, NULL, 'jokertv1225@gmail.com', '0917 555 0108', '2005-05-25', 'Male', 'san pedro', '6539e6e2ded3d600628e1ad562db.png', 'active', '2026-11-14 14:59:44', NULL, NULL, NULL, '2026-11-18 20:52:48', '$2y$12$LpO4sxX13wX7NRZQIJMNDuE2jkr57McEG80BR1XQZhqy1k7MWWoii', 'BV-000011', '2026-12-02 09:29:21');
+(11, 'TRIGGER_ H4PPY', NULL, NULL, NULL, 'jokertv1225@gmail.com', '0917 555 0108', '2005-05-25', 'Male', 'san pedro', '6539e6e2ded3d600628e1ad562db.png', 'active', '2026-11-14 14:59:44', NULL, NULL, NULL, '2026-11-18 20:52:48', '$2y$12$LpO4sxX13wX7NRZQIJMNDuE2jkr57McEG80BR1XQZhqy1k7MWWoii', 'BV-000011', '2026-12-04 14:42:12');
 
 -- --------------------------------------------------------
 
@@ -452,7 +459,8 @@ CREATE TABLE `customer_rate_limits` (
 
 INSERT INTO `customer_rate_limits` (`id`, `action`, `bucket`, `created_at`) VALUES
 (1, 'paysub', '920af87d31251640f9ae5b27c9d7c1df4cf215a1b2c1b0845bc2f6965df7181b', '2026-11-30 22:08:39'),
-(3, 'paysub', '920af87d31251640f9ae5b27c9d7c1df4cf215a1b2c1b0845bc2f6965df7181b', '2026-12-02 09:29:52');
+(3, 'paysub', '920af87d31251640f9ae5b27c9d7c1df4cf215a1b2c1b0845bc2f6965df7181b', '2026-12-02 09:29:52'),
+(6, 'paysub', '920af87d31251640f9ae5b27c9d7c1df4cf215a1b2c1b0845bc2f6965df7181b', '2026-12-04 16:30:22');
 
 -- --------------------------------------------------------
 
@@ -562,7 +570,8 @@ INSERT INTO `loyalty_transactions` (`id`, `transaction_code`, `customer_id`, `tr
 (5, 'LT-261109-005', 5, 'earned', 82, 'appointment', 5, 'Completed appointment BVO-0005 · Gold 1.5x', NULL, 'completed', NULL, '2026-11-09 18:30:00'),
 (6, 'LT-261112-011', 2, 'earned', 10, 'appointment', 11, 'Completed appointment BVO-0011 · Silver 1.25x', NULL, 'completed', NULL, '2026-11-12 08:00:00'),
 (7, 'LT-261114-011', 11, 'bonus', 500, 'welcome', 11, 'Welcome bonus for new guest profile', NULL, 'completed', NULL, '2026-11-14 06:59:44'),
-(8, 'LT-261202-103BE1', 11, 'earned', 6, 'appointment', 25, 'Completed appointment BVO-0025 · Bronze 1x', 'Paid PHP 678.03 / PHP 100 per point x 1x Bronze multiplier = 6 points (rounded down)', 'completed', 1, '2026-12-02 01:31:32');
+(8, 'LT-261202-103BE1', 11, 'earned', 6, 'appointment', 25, 'Completed appointment BVO-0025 · Bronze 1x', 'Paid PHP 678.03 / PHP 100 per point x 1x Bronze multiplier = 6 points (rounded down)', 'completed', 1, '2026-12-02 01:31:32'),
+(9, 'LT-261204-77F9D8', 2, 'earned', 22, 'appointment', 7, 'Completed appointment BVO-0007 · Silver 1.25x', 'Paid PHP 1,800.00 / PHP 100 per point x 1.25x Silver multiplier = 22 points (rounded down)', 'completed', NULL, '2026-12-04 06:11:07');
 
 -- --------------------------------------------------------
 
@@ -684,7 +693,10 @@ INSERT INTO `notifications` (`id`, `admin_id`, `title`, `message`, `created_at`)
 (2, NULL, 'Pay at Spa selected', 'TRIGGER_ H4PPY will pay ₱678.03 in cash at the spa for BVO-0024.', '2026-11-30 14:08:39'),
 (3, NULL, 'New online booking', 'TRIGGER_ H4PPY booked Swedish Full Body Massage (SR-1) on Dec 2, 2026 at 10:00 AM. Waiting for confirmation.', '2026-12-02 01:29:49'),
 (4, NULL, 'Pay at Spa selected', 'TRIGGER_ H4PPY will pay ₱678.03 in cash at the spa for BVO-0025.', '2026-12-02 01:29:52'),
-(5, NULL, 'Guest checked in (manual)', 'TRIGGER_ H4PPY was checked in manually for Swedish Full Body Massage (SR-1).', '2026-12-02 01:30:41');
+(5, NULL, 'Guest checked in (manual)', 'TRIGGER_ H4PPY was checked in manually for Swedish Full Body Massage (SR-1).', '2026-12-02 01:30:41'),
+(6, NULL, 'New online booking', 'TRIGGER_ H4PPY booked Hot Stone Massage (HS) on Dec 4, 2026 at 5:00 PM. Waiting for confirmation.', '2026-12-04 08:30:20'),
+(7, NULL, 'Pay at Spa selected', 'TRIGGER_ H4PPY will pay ₱1,164.00 in cash at the spa for BVO-0026.', '2026-12-04 08:30:22'),
+(8, NULL, 'Guest checked in (manual)', 'TRIGGER_ H4PPY was checked in manually for Hot Stone Massage (HS).', '2026-12-04 08:31:30');
 
 -- --------------------------------------------------------
 
@@ -803,7 +815,8 @@ CREATE TABLE `payment_audit` (
 INSERT INTO `payment_audit` (`id`, `payment_id`, `appointment_id`, `action`, `amount`, `reason`, `admin_id`, `created_at`) VALUES
 (1, NULL, 24, 'cash_pick', 0.00, 'Customer chose Pay at Spa (cash). Nothing paid yet; total due ₱678.03', NULL, '2026-11-30 22:08:39'),
 (2, NULL, 25, 'cash_pick', 0.00, 'Customer chose Pay at Spa (cash). Nothing paid yet; total due ₱678.03', NULL, '2026-12-02 09:29:52'),
-(3, 9, 25, 'cash', 678.03, 'Cash received at the front desk · balance ₱678.03 to ₱0', 1, '2026-12-02 09:31:32');
+(3, 9, 25, 'cash', 678.03, 'Cash received at the front desk · balance ₱678.03 to ₱0', 1, '2026-12-02 09:31:32'),
+(4, NULL, 26, 'cash_pick', 0.00, 'Customer chose Pay at Spa (cash). Nothing paid yet; total due ₱1,164.00', NULL, '2026-12-04 16:30:22');
 
 -- --------------------------------------------------------
 
@@ -888,13 +901,12 @@ CREATE TABLE `rooms` (
 --
 
 INSERT INTO `rooms` (`id`, `room_name`, `room_type`, `room_status`, `description`) VALUES
-(11, 'SR-1', 'Single Treatment Room', 'available', 'A peaceful private treatment room designed for individual guests seeking a relaxing and comfortable spa experience.'),
-(12, 'SR-2', 'Single Treatment Room', 'available', 'A peaceful private treatment room designed for individual guests seeking a relaxing and comfortable spa experience.'),
-(13, 'SR-3', 'Single Treatment Room', 'available', 'A peaceful private treatment room designed for individual guests seeking a relaxing and comfortable spa experience.'),
-(14, 'CR-1', 'Couples Suite', 'available', 'A spacious and intimate spa suite designed for two guests to enjoy a relaxing massage experience together.'),
-(15, 'CR-2', 'Couples Suite', 'available', 'A spacious and intimate spa suite designed for two guests to enjoy a relaxing massage experience together.'),
-(16, 'FL-1', 'Barkada / Family Spa Lounge', 'available', 'A spacious family spa room ideal for groups who want to enjoy a shared relaxation experience in one comfortable space.'),
-(17, 'FL-2', 'Barkada / Family Spa Lounge', 'available', 'A spacious family spa room ideal for groups who want to enjoy a shared relaxation experience in one comfortable space.');
+(18, 'SW', 'Single Treatment Room', 'available', 'A private wellness treatment room designed to provide guests with a peaceful and relaxing spa experience. The Sanctuary Suite features a comfortable massage bed, soft ambient lighting, calming lavender accents, and aromatherapy elements to create a serene atmosphere for individual treatments.'),
+(19, 'CR', 'Couples Suite', 'available', 'A luxurious couples treatment suite designed for two guests to enjoy a relaxing and intimate wellness experience together. Featuring two comfortable massage beds, warm ambient lighting, elegant lavender accents, and aromatherapy elements, the room provides a peaceful sanctuary for couples seeking relaxation and rejuvenation.'),
+(20, 'AR', 'Single Treatment Room', 'available', 'A peaceful aromatherapy treatment room designed to provide guests with a relaxing and rejuvenating spa experience. Featuring a comfortable massage bed, soothing lavender accents, warm ambient lighting, and an essential oil diffuser, this sanctuary creates a calming atmosphere for relaxation and wellness.'),
+(21, 'HS', 'Single Treatment Room', 'available', 'A warm and tranquil treatment room specially designed for hot stone massage and deep relaxation. Featuring a comfortable massage bed, heated stone equipment, soothing ambient lighting, natural wooden accents, and calming spa décor, this room provides a peaceful environment for restoring comfort and wellness.'),
+(22, 'FR', 'Foot Spa Room', 'available', 'A relaxing foot therapy room designed to provide guests with a soothing and rejuvenating reflexology experience. Featuring two comfortable massage chairs, individual foot spa basins, soft lavender accents, warm ambient lighting, and calming aromatherapy, this room offers a peaceful space for relaxation and foot care.'),
+(23, 'FRX', 'Family Spa Room', 'available', 'A spacious and welcoming family spa suite designed to provide a relaxing wellness experience for families and small groups. Featuring multiple comfortable massage beds, soft lavender accents, warm ambient lighting, elegant wooden interiors, and calming aromatherapy, this room offers a peaceful environment where guests can relax and enjoy their spa experience together.');
 
 -- --------------------------------------------------------
 
@@ -911,6 +923,18 @@ CREATE TABLE `room_climate_logs` (
   `recorded_by` int(11) DEFAULT NULL,
   `recorded_at` datetime NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Dumping data for table `room_climate_logs`
+--
+
+INSERT INTO `room_climate_logs` (`id`, `room_id`, `temperature`, `humidity`, `condition_notes`, `recorded_by`, `recorded_at`) VALUES
+(1, 18, 24.0, 50.0, NULL, 1, '2026-12-04 14:34:00'),
+(2, 19, 23.0, 48.0, NULL, 1, '2026-12-04 14:34:00'),
+(3, 20, 28.0, 52.0, NULL, 1, '2026-12-04 14:34:00'),
+(4, 21, 25.0, 50.0, NULL, 1, '2026-12-04 14:35:00'),
+(5, 22, 24.0, 55.0, NULL, 1, '2026-12-04 14:35:00'),
+(6, 23, 23.0, 49.0, NULL, 1, '2026-12-04 14:35:00');
 
 -- --------------------------------------------------------
 
@@ -931,13 +955,12 @@ CREATE TABLE `room_details` (
 --
 
 INSERT INTO `room_details` (`id`, `room_id`, `amenities`, `maximum_capacity`, `image_path`) VALUES
-(11, 11, 'Massage bed, Air conditioning, Soft ambient lighting, Towel set, Essential oil diffuser', 1, 'room_sr1.jpg'),
-(12, 12, 'Massage bed, Air conditioning, Soft ambient lighting, Towel set, Essential oil diffuser', 1, 'room_sr2.jpg'),
-(13, 13, 'Massage bed, Air conditioning, Soft ambient lighting, Towel set, Essential oil diffuser', 1, 'room_sr3.jpg'),
-(14, 14, 'Two massage beds, Private bathroom, Air conditioning, Mood lighting, Towels and robes', 2, 'room_cr1.jpg'),
-(15, 15, 'Two massage beds, Private bathroom, Air conditioning, Mood lighting, Towels and robes', 2, 'room_cr2.jpg'),
-(16, 16, 'Four Massage Beds, Spacious Lounge Area, Private Bathroom, Air Conditioning, Soft Ambient Lighting, Towels and Robes, Entertainment System, Essential Oil Diffuser.', 6, 'room_fl1.jpg'),
-(17, 17, 'Four Massage Beds, Spacious Lounge Area, Private Bathroom, Air Conditioning, Soft Ambient Lighting, Towels and Robes, Entertainment System, Essential Oil Diffuser.', 6, 'room_fl2.jpg');
+(18, 18, 'Single massage bed, Premium fresh towels, Aromatherapy diffuser, Essential oil setup, Ambient lighting, Air conditioning, Storage cabinet, Relaxing spa décor', 1, 'room_7fed90c43ed2225d.jpg'),
+(19, 19, 'Two massage beds, Premium fresh towels, Aromatherapy diffuser, Essential oil setup, Ambient lighting, Air conditioning, Couples treatment setup, Storage cabinet, Orchid decorations, Relaxing spa décor', 2, 'room_290b22bbf3d59c29.jpg'),
+(20, 20, 'Single Massage Bed, Premium Fresh Towels, Aromatherapy Diffuser, Essential Oil Set, Air Conditioning, Ambient Lighting, Storage Cabinet, Decorative Plants, Lavender Wall Art, Relaxing Spa Décor', 1, 'room_a04c7e0cfb8a1be2.jpg'),
+(21, 21, 'Single Massage Bed, Hot Stone Warmer, Heated Massage Stones, Premium Fresh Towels, Essential Oil Set, Air Conditioning, Ambient Lighting, Storage Cabinet, Decorative Plants, Relaxing Spa Décor', 1, 'room_cda6c120d3cd173c.jpg'),
+(22, 22, '2 Foot Massage Recliners, 2 Foot Spa Basins, Premium Fresh Towels, Foot Soak Essentials, Essential Oil Set, Aromatherapy Diffuser, Air Conditioning, Ambient Lighting, Storage Cabinet, Decorative Plants, Relaxing Spa Décor', 2, 'room_c3129f1167fe9b17.jpg'),
+(23, 23, '3 Massage Beds, Premium Fresh Towels, Aromatherapy Diffuser, Essential Oil Set, Air Conditioning, Ambient Lighting, Wooden Storage Cabinet, Decorative Plants, Lavender Wall Art, Relaxing Spa Décor', 3, 'room_6bc4cefe1766ed19.jpg');
 
 -- --------------------------------------------------------
 
@@ -980,6 +1003,7 @@ CREATE TABLE `room_pricing` (
 CREATE TABLE `services` (
   `id` int(11) NOT NULL,
   `service_name` varchar(150) NOT NULL,
+  `category` varchar(60) NOT NULL DEFAULT 'Massage Therapy',
   `room_code` varchar(4) NOT NULL,
   `description` text DEFAULT NULL,
   `duration` int(11) NOT NULL,
@@ -995,13 +1019,33 @@ CREATE TABLE `services` (
 -- Dumping data for table `services`
 --
 
-INSERT INTO `services` (`id`, `service_name`, `room_code`, `description`, `duration`, `price`, `base_capacity`, `max_capacity`, `therapist_per_guest`, `created_at`, `is_featured`) VALUES
-(6, 'Swedish Full Body Massage', 'SR', 'Description: A relaxing full-body massage using gentle to moderate pressure to relieve muscle tension, improve circulation, and promote overall relaxation.', 60, 699.00, 1, 1, 0, '2026-11-18 13:53:09', 1),
-(7, 'Aromatherapy Massage', 'AR', 'A soothing massage that combines relaxing massage techniques with aromatic essential oils to help reduce stress, calm the mind, and refresh the body.', 60, 899.00, 1, 1, 0, '2026-11-18 13:53:39', 0),
-(8, 'Hot Stone Massage', 'HS', 'A deeply relaxing massage using warm stones placed on selected areas of the body to help ease muscle stiffness, release tension, and encourage relaxation.', 90, 999.00, 1, 1, 0, '2026-11-18 13:54:16', 0),
-(9, 'Couples Relaxation Massage', 'CR', 'A relaxing spa experience designed for couples, allowing two guests to enjoy a soothing massage together in a comfortable and private room.', 60, 1398.00, 2, 2, 1, '2026-11-18 13:54:43', 1),
-(10, 'Family Spa Relaxation Package', 'FR', 'A group relaxation package perfect for families and friends. Enjoy a comfortable spa experience together, with additional charges for guests beyond the included base capacity.', 90, 2499.00, 4, 6, 1, '2026-11-18 13:55:39', 1),
-(11, 'Foot Reflexology', 'FRX', 'A relaxing foot treatment that applies focused pressure to specific areas of the feet to help relieve tiredness, reduce tension, and provide a refreshing experience.', 45, 499.00, 1, 2, 1, '2026-11-18 13:56:09', 0);
+INSERT INTO `services` (`id`, `service_name`, `category`, `room_code`, `description`, `duration`, `price`, `base_capacity`, `max_capacity`, `therapist_per_guest`, `created_at`, `is_featured`) VALUES
+(12, 'Swedish Full Body Massage', 'Massage Therapy', 'SW', 'A relaxing full-body massage using gentle to moderate pressure and smooth massage techniques to help ease muscle tension, improve relaxation, and relieve everyday stress.', 60, 800.00, 1, 1, 1, '2026-12-04 06:41:00', 0),
+(13, 'Aromatherapy Massage', 'Massage Therapy', 'AR', 'A soothing massage combining relaxing massage techniques with aromatic essential oils to create a calming atmosphere and promote relaxation.', 60, 950.00, 1, 1, 1, '2026-12-04 07:11:31', 0),
+(14, 'Hot Stone Massage', 'Massage Therapy', 'HS', 'A relaxing therapeutic massage using heated stones to provide soothing warmth, ease muscle tension, and deliver a comforting spa experience.', 90, 1200.00, 1, 1, 1, '2026-12-04 08:13:00', 0),
+(15, 'Couples Relaxation Massage', 'Massage Therapy', 'CR', 'A shared relaxation experience for two guests, featuring simultaneous individual massage treatments in a comfortable couples suite.', 60, 1800.00, 2, 2, 1, '2026-12-04 08:13:00', 0),
+(16, 'Family Spa Relaxation Package', 'Spa Packages', 'FRX', 'A relaxing family spa experience designed for three guests, allowing each person to enjoy an individual treatment in a spacious and comfortable family suite.', 90, 3200.00, 3, 3, 1, '2026-12-04 08:13:00', 0),
+(17, 'Foot Reflexology', 'Foot Care', 'FR', 'A soothing foot treatment using focused pressure techniques to help relieve tension, relax tired feet, and provide a refreshing spa experience.', 45, 500.00, 1, 2, 1, '2026-12-04 08:13:00', 0),
+(18, 'Deep Tissue Massage', 'Massage Therapy', 'SW', 'A focused massage using firm, controlled pressure to target deeper muscle tension and help relieve stiffness and physical stress.', 60, 1100.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(19, 'Swedish Back Massage', 'Massage Therapy', 'SW', 'A relaxing massage focused on the back using smooth, flowing techniques to ease tension and promote comfort.', 30, 650.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(20, 'Neck and Shoulder Massage', 'Massage Therapy', 'SW', 'A targeted massage focusing on the neck and shoulders to ease everyday tension and provide a refreshing sense of relaxation.', 30, 550.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(21, 'Signature Relaxation Massage', 'Massage Therapy', 'SW', 'A signature full-body treatment combining flowing massage movements and soothing techniques for a complete relaxation experience.', 75, 1000.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(22, 'Balinese Massage', 'Massage Therapy', 'SW', 'A traditional-inspired massage combining gentle stretching, pressure techniques, and flowing movements to encourage relaxation.', 75, 1200.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(23, 'Thai Massage', 'Massage Therapy', 'SW', 'A traditional-inspired body treatment combining assisted stretching and rhythmic pressure techniques to promote flexibility and relaxation.', 90, 1300.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(24, 'Prenatal Relaxation Massage', 'Massage Therapy', 'SW', 'A gentle relaxation massage adapted for expectant clients, subject to spa screening and appropriate therapist qualifications.', 60, 1200.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(25, 'Herbal Compress Massage', 'Massage Therapy', 'HS', 'A soothing massage enhanced with warm herbal compresses to provide comforting warmth and help ease everyday muscle tension.', 75, 1300.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(26, 'Luxury Foot Spa', 'Foot Care', 'FR', 'A relaxing foot care experience featuring a warm foot soak, gentle exfoliation, and soothing foot massage.', 45, 650.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(27, 'Foot and Leg Massage', 'Foot Care', 'FR', 'A focused massage for the feet and lower legs to help ease tiredness and provide a refreshing, relaxing experience.', 60, 750.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(28, 'Hydrating Glow Facial', 'Facial Treatments', 'AR', 'A refreshing facial treatment designed to cleanse and hydrate the skin, leaving it feeling soft, comfortable, and revitalized.', 60, 1000.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(29, 'Deep Cleansing Facial', 'Facial Treatments', 'AR', 'A facial treatment focused on cleansing the skin and removing surface impurities for a refreshed and clean-feeling complexion.', 75, 1200.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(30, 'Calming Botanical Facial', 'Facial Treatments', 'AR', 'A gentle facial experience using botanical-inspired skincare products to refresh the skin and provide a calming spa experience.', 60, 1100.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(31, 'Revitalizing Body Scrub', 'Body Treatments', 'HS', 'A refreshing body exfoliation treatment that gently removes surface dead skin cells, leaving the skin feeling smoother and refreshed.', 60, 1200.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(32, 'Nourishing Body Wrap', 'Body Treatments', 'HS', 'A nourishing body treatment using a hydrating wrap to leave the skin feeling soft, moisturized, and pampered.', 75, 1500.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(33, 'Milk and Honey Body Treatment', 'Body Treatments', 'HS', 'A pampering body treatment featuring a milk-and-honey-inspired blend to leave the skin feeling soft and nourished.', 75, 1600.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(34, 'Lavender Relaxation Ritual', 'Signature Spa Rituals', 'AR', 'A calming spa ritual featuring lavender-inspired aromas and relaxing treatment steps for a soothing wellness experience.', 90, 1400.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(35, 'Rose Petal Spa Ritual', 'Signature Spa Rituals', 'AR', 'An indulgent spa ritual featuring rose-inspired elements and relaxing treatment steps for a luxurious pampering experience.', 90, 1800.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(36, 'Ultimate Wellness Package', 'Spa Packages', 'FRX', 'A curated wellness package combining selected spa treatments into one extended relaxation experience.', 120, 2500.00, 1, 1, 1, '2026-12-04 15:00:00', 0),
+(37, 'Full Body Pampering Package', 'Spa Packages', 'SW', 'A comprehensive pampering package combining full-body care and relaxation treatments for an extended spa experience.', 150, 2800.00, 1, 1, 1, '2026-12-04 15:00:00', 0);
 
 -- --------------------------------------------------------
 
@@ -1112,6 +1156,32 @@ INSERT INTO `spa_operating_hours` (`id`, `day_of_week`, `opening_time`, `closing
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `support_inquiries`
+--
+
+CREATE TABLE `support_inquiries` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `customer_id` int(11) NOT NULL,
+  `reference_number` varchar(30) NOT NULL,
+  `request_token` varchar(64) NOT NULL,
+  `category` varchar(40) NOT NULL,
+  `appointment_id` int(11) DEFAULT NULL,
+  `subject` varchar(150) NOT NULL,
+  `message` text NOT NULL,
+  `inquiry_status` varchar(20) NOT NULL DEFAULT 'open',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_support_reference` (`reference_number`),
+  UNIQUE KEY `uq_support_token` (`request_token`),
+  KEY `idx_support_customer` (`customer_id`),
+  KEY `idx_support_appointment` (`appointment_id`),
+  KEY `idx_support_status` (`inquiry_status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `therapists`
 --
 
@@ -1168,7 +1238,8 @@ CREATE TABLE `therapist_assignment_logs` (
 
 INSERT INTO `therapist_assignment_logs` (`id`, `appointment_id`, `previous_therapist_id`, `new_therapist_id`, `assigned_by`, `notes`, `created_at`) VALUES
 (1, 24, NULL, 1, 1, 'Guest 1 – accepted recommendation', '2026-11-30 14:11:31'),
-(2, 25, NULL, 1, 1, 'Guest 1 – accepted recommendation', '2026-12-02 01:30:24');
+(2, 25, NULL, 1, 1, 'Guest 1 – accepted recommendation', '2026-12-02 01:30:24'),
+(3, 26, NULL, 3, 1, 'Guest 1 – accepted recommendation', '2026-12-04 08:30:54');
 
 -- --------------------------------------------------------
 
@@ -1522,7 +1593,7 @@ ALTER TABLE `room_pricing`
 --
 ALTER TABLE `services`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `uq_service_room_code` (`room_code`);
+  ADD KEY `idx_service_room_code` (`room_code`);
 
 --
 -- Indexes for table `service_addons`
@@ -1601,7 +1672,7 @@ ALTER TABLE `admin_audit_log`
 -- AUTO_INCREMENT for table `appointments`
 --
 ALTER TABLE `appointments`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=26;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=27;
 
 --
 -- AUTO_INCREMENT for table `appointment_charges`
@@ -1613,19 +1684,19 @@ ALTER TABLE `appointment_charges`
 -- AUTO_INCREMENT for table `appointment_checkins`
 --
 ALTER TABLE `appointment_checkins`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT for table `appointment_therapists`
 --
 ALTER TABLE `appointment_therapists`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT for table `appointment_waivers`
 --
 ALTER TABLE `appointment_waivers`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT for table `blocked_dates`
@@ -1637,7 +1708,7 @@ ALTER TABLE `blocked_dates`
 -- AUTO_INCREMENT for table `checkin_activity_logs`
 --
 ALTER TABLE `checkin_activity_logs`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT for table `checkin_settings`
@@ -1667,7 +1738,7 @@ ALTER TABLE `customers`
 -- AUTO_INCREMENT for table `customer_rate_limits`
 --
 ALTER TABLE `customer_rate_limits`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
 -- AUTO_INCREMENT for table `customer_tokens`
@@ -1691,7 +1762,7 @@ ALTER TABLE `login_attempts`
 -- AUTO_INCREMENT for table `loyalty_transactions`
 --
 ALTER TABLE `loyalty_transactions`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
 --
 -- AUTO_INCREMENT for table `memberships`
@@ -1721,7 +1792,7 @@ ALTER TABLE `newsletter_subscribers`
 -- AUTO_INCREMENT for table `notifications`
 --
 ALTER TABLE `notifications`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- AUTO_INCREMENT for table `operational_announcements`
@@ -1739,13 +1810,13 @@ ALTER TABLE `password_resets`
 -- AUTO_INCREMENT for table `payments`
 --
 ALTER TABLE `payments`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
 
 --
 -- AUTO_INCREMENT for table `payment_audit`
 --
 ALTER TABLE `payment_audit`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- AUTO_INCREMENT for table `rewards`
@@ -1763,19 +1834,19 @@ ALTER TABLE `reward_redemptions`
 -- AUTO_INCREMENT for table `rooms`
 --
 ALTER TABLE `rooms`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=24;
 
 --
 -- AUTO_INCREMENT for table `room_climate_logs`
 --
 ALTER TABLE `room_climate_logs`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
 -- AUTO_INCREMENT for table `room_details`
 --
 ALTER TABLE `room_details`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=24;
 
 --
 -- AUTO_INCREMENT for table `room_maintenance_logs`
@@ -1793,7 +1864,7 @@ ALTER TABLE `room_pricing`
 -- AUTO_INCREMENT for table `services`
 --
 ALTER TABLE `services`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=38;
 
 --
 -- AUTO_INCREMENT for table `service_addons`
@@ -1823,7 +1894,7 @@ ALTER TABLE `therapists`
 -- AUTO_INCREMENT for table `therapist_assignment_logs`
 --
 ALTER TABLE `therapist_assignment_logs`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT for table `therapist_capacity`
@@ -1963,6 +2034,12 @@ ALTER TABLE `therapist_leaves`
 --
 ALTER TABLE `therapist_shifts`
   ADD CONSTRAINT `fk_shift_therapist` FOREIGN KEY (`therapist_id`) REFERENCES `therapists` (`id`) ON DELETE CASCADE;
+--
+-- Constraints for table `support_inquiries`
+--
+ALTER TABLE `support_inquiries`
+  ADD CONSTRAINT `fk_support_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE SET NULL,
+  ADD CONSTRAINT `fk_support_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

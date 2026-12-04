@@ -10,7 +10,7 @@
   /* Each validator returns '' when the step is complete, otherwise a message for the guest. */
   BV.validators = {
     1: function () {
-      if (!val('gName') || !val('gEmail') || !val('gPhone')) return 'Your account is missing contact details. Please contact the spa.';
+      if (!val('gFirst') || !val('gEmail') || !val('gPhone')) return 'Your account is missing contact details. Please contact the spa.';
       if (!BV.isEmail(val('gEmail'))) return 'The email on your account does not look valid. Please contact the spa.';
       return '';
     },

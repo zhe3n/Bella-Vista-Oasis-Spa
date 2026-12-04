@@ -43,7 +43,7 @@ function cu_service_options(PDO $pdo): array
         $cap = ($r['maximum_capacity'] !== null && (int)$r['maximum_capacity'] > 0) ? (int)$r['maximum_capacity'] : 99;
         $caps[$c] = max($caps[$c] ?? 0, $cap);
     }
-    foreach ($pdo->query("SELECT s.id, s.service_name, s.room_code, s.description, s.duration, s.price, s.base_capacity, s.max_capacity, s.therapist_per_guest FROM services s WHERE EXISTS (SELECT 1 FROM rooms r WHERE r.room_name LIKE CONCAT(s.room_code, '-%')) ORDER BY s.id")->fetchAll() as $s) {
+    foreach ($pdo->query("SELECT s.id, s.service_name, s.room_code, s.description, s.duration, s.price, s.base_capacity, s.max_capacity, s.therapist_per_guest FROM services s WHERE EXISTS (SELECT 1 FROM rooms r WHERE (r.room_name = s.room_code OR r.room_name LIKE CONCAT(s.room_code, '-%'))) ORDER BY s.id")->fetchAll() as $s) {
         $code = strtoupper((string)$s['room_code']);
         $base = max(1, (int)$s['base_capacity']);
         $max  = max($base, (int)$s['max_capacity']);
@@ -314,7 +314,7 @@ function cu_pick_room_and_book(PDO $pdo, int $customerId, array $in, array $heal
             ];
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            error_log('[BVO customer booking] ' . get_class($e) . ': ' . $e->getMessage());
+            error_log(sprintf('[BVO customer booking] %s: %s @ %s:%d | service=%d room=%d date=%s start=%s guests=%s customer=%d', get_class($e), $e->getMessage(), basename($e->getFile()), $e->getLine(), $serviceId, (int)$room['id'], (string)$in['date'], (string)$in['start'], (string)($in['guests'] ?? ''), $customerId));
             return ['ok' => false, 'error' => 'Unable to save your booking right now. Please try again.'];
         }
     }

@@ -23,7 +23,7 @@ function reg_field(string $name, string $label, string $type, string $auto, stri
     <?php
 }
 ?>
-<main class="cu-main">
+<main class="cu-main cu-main-register">
     <section class="cu-card cu-login-card" aria-labelledby="regTitle">
         <p class="cu-eyebrow pink">First time at Bella Vista?</p>
         <h1 id="regTitle" class="serif">Create Your Guest Profile</h1>
@@ -34,7 +34,10 @@ function reg_field(string $name, string $label, string $type, string $auto, stri
         <form id="registerForm" method="post" action="<?= e(cu_url('/auth/register-process.php')) ?>" novalidate>
             <?= csrf_field() ?>
             <?php
-            reg_field('full_name', 'Full Name', 'text', 'name', 'Your full name');
+            echo '<div class="cu-field-row">';
+            reg_field('first_name', 'First Name', 'text', 'given-name', 'Your first name');
+            reg_field('last_name', 'Last Name', 'text', 'family-name', 'Your last name');
+            echo '</div>';
             reg_field('email', 'Email Address', 'email', 'email', 'you@example.com');
             reg_field('phone', 'Phone Number', 'tel', 'tel', '0917 000 0000');
             reg_field('password', 'Password', 'password', 'new-password', 'At least 8 characters', true);
