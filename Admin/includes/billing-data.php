@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 require_once __DIR__ . '/appointments-data.php';
 require_once __DIR__ . '/payment-verification.php';
 
@@ -138,7 +140,7 @@ function bill_base_sql(): string
                    p.payment_method AS channel, p.payment_status AS pstatus, p.payment_date AS paid_at,
                    p.appointment_id, p.transaction_type AS ttype,
                    a.service_id, a.downpayment_amount, a.payment_status AS appt_ps, a.appointment_status AS appt_st,
-                   c.full_name AS guest, s.service_name AS service,
+                   " . CNAME_SQL_C . " AS guest, c.first_name AS guest_first_raw, c.last_name AS guest_last_raw, c.full_name AS guest_full_raw, s.service_name AS service,
                    (COALESCE(a.total_amount, p.amount) + COALESCE(ch.addons, 0) - COALESCE(ch.disc, 0)) AS net,
                    (COALESCE(a.total_amount, p.amount) + COALESCE(ch.addons, 0)) AS gross,
                    COALESCE(pd.dep, 0) AS dep_rows, COALESCE(pv.valid, 0) AS valid_paid
@@ -216,6 +218,8 @@ function bill_row_out(array $r): array
         'date'       => $ts ? date('M j, Y', $ts) : '—',
         'time'       => $ts ? date('g:i A', $ts) : '—',
         'guest'      => (string)($r['guest'] ?? 'Unknown guest'),
+        'guest_first' => cname_parts($r['guest_first_raw'] ?? null, $r['guest_last_raw'] ?? null, $r['guest_full_raw'] ?? ($r['guest'] ?? null))['first'],
+        'guest_last'  => cname_parts($r['guest_first_raw'] ?? null, $r['guest_last_raw'] ?? null, $r['guest_full_raw'] ?? ($r['guest'] ?? null))['last'],
         'service'    => (string)($r['service'] ?? '—'),
         'ref'        => $r['appointment_id'] ? appt_code((int)$r['appointment_id']) : '—',
         'channel'    => (string)($r['channel'] ?: 'Front Desk'),
@@ -416,7 +420,7 @@ function bill_folio_list(PDO $pdo): array
         if (!$f || $f['balance'] <= 0) {
             continue;
         }
-        $q = $pdo->prepare('SELECT c.full_name, s.service_name FROM appointments a LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id WHERE a.id = ?');
+        $q = $pdo->prepare('SELECT ' . CNAME_SQL_C . ' AS full_name, s.service_name FROM appointments a LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id WHERE a.id = ?');
         $q->execute([(int)$id]);
         $n = $q->fetch();
         $out[] = [
@@ -439,7 +443,7 @@ function bill_folio(PDO $pdo, int $id): ?array
         return null;
     }
     $stmt = $pdo->prepare(
-        'SELECT c.full_name, c.email, c.phone, s.service_name, s.duration, t.full_name AS therapist, r.room_name
+        'SELECT ' . CNAME_SQL_C . ' AS full_name, c.email, c.phone, s.service_name, s.duration, t.full_name AS therapist, r.room_name
          FROM appointments a
          LEFT JOIN customers c ON c.id = a.customer_id
          LEFT JOIN services s ON s.id = a.service_id
@@ -814,7 +818,7 @@ function bill_receipt(PDO $pdo, int $paymentId): ?array
 {
     $stmt = $pdo->prepare(
         "SELECT p.id, COALESCE(p.invoice_number, CONCAT('BVO-INV-', LPAD(p.id, 4, '0'))) AS invoice, p.amount, p.payment_method, p.payment_status, p.payment_date,
-                p.external_reference, p.appointment_id, adm.full_name AS admin, c.full_name AS guest, s.service_name, s.duration, a.total_amount, a.downpayment_amount, a.payment_status AS appt_ps
+                p.external_reference, p.appointment_id, adm.full_name AS admin, " . CNAME_SQL_C . " AS guest, s.service_name, s.duration, a.total_amount, a.downpayment_amount, a.payment_status AS appt_ps
          FROM payments p
          LEFT JOIN administrators adm ON adm.id = p.processed_by
          LEFT JOIN appointments a ON a.id = p.appointment_id
@@ -921,7 +925,7 @@ function bill_ledger(PDO $pdo): array
 {
     $stmt = $pdo->query(
         "SELECT a.id, a.appointment_status AS st, a.payment_status AS ps, a.downpayment_amount AS down, a.cancellation_forfeited AS forf, a.appointment_date AS d,
-                c.full_name AS guest,
+                " . CNAME_SQL_C . " AS guest,
                 (SELECT COALESCE(transaction_reference, CONCAT('BVO-INV-', LPAD(id, 4, '0'))) FROM payments WHERE appointment_id = a.id ORDER BY id ASC LIMIT 1) AS txn,
                 (SELECT MIN(payment_date) FROM payments WHERE appointment_id = a.id) AS pdate,
                 (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE appointment_id = a.id AND (payment_status = 'deposit' OR transaction_type = 'deposit')) AS dep_rows,

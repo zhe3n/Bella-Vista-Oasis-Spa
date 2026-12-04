@@ -187,7 +187,7 @@
         $('#matrixTitle').textContent = titles[state.view];
         $('#calKicker').textContent = kickers[state.view] + ' \u00b7 ' + data.label;
         $('#calHint').textContent = state.view === 'multi' ? 'Click any open slot to reserve or a card to inspect' : (state.view === 'week' ? 'Click a day to open it, or a booking to inspect' : 'Click a booking to inspect');
-        $('#calHours').textContent = state.view === 'week' ? '7 Days' : ((data.axis.end - data.axis.start) / 60) + ' Operating Hours';
+        $('#calHours').textContent = state.view === 'week' ? '7 Days' : 'Open ' + fmtTime(data.hours.open) + ' \u2013 ' + fmtTime(data.hours.close);
 
         var s = data.summary;
         var parts = [s.total + (s.total === 1 ? ' appointment' : ' appointments')];
@@ -205,11 +205,103 @@
         renderRoster();
         startNowTicker();
         markSelected();
+        applyFocus();
     }
+
+    /* ---- Smart auto-scroll & visible-range indicator (Suite Timeline Matrix) ---- */
+    var scrollerEl = $('#calScroll');
+    var lastFocusKey = '';
+    var rangeRaf = 0;
+    var jumpFocusBtn = $('#calJumpFocus');
+    var jumpNowBtn = $('#calJumpNow');
+
+    /* Fit a whole number of hour columns in the visible track so no hour label is cut at either edge. */
+    function fitHours() {
+        var mx = $('.mx', bodyEl);
+        if (!mx) { return; }
+        var corner = $('.mx-corner', mx);
+        var roomW = corner ? corner.offsetWidth : 188;
+        scrollerEl.style.scrollPaddingLeft = roomW + 'px';
+        var vis = scrollerEl.clientWidth - roomW;
+        var hours = (data.axis.end - data.axis.start) / 60;
+        var n = Math.floor(vis / 112);
+        if (n < 1 || n >= hours) { mx.style.removeProperty('--hour-w'); return; }
+        mx.style.setProperty('--hour-w', (vis / n) + 'px');
+    }
+    function matrixGeometry() {
+        var mx = $('.mx', bodyEl);
+        if (!mx || !data) { return null; }
+        var corner = $('.mx-corner', mx);
+        var roomW = corner ? corner.offsetWidth : 188;
+        return { mx: mx, roomW: roomW, trackW: Math.max(1, mx.scrollWidth - roomW), span: data.axis.end - data.axis.start };
+    }
+    function scrollToMinute(min, smooth) {
+        var g = matrixGeometry();
+        if (!g) { return; }
+        var hourPx = g.trackW / (g.span / 60);
+        var visHours = Math.max(0, scrollerEl.clientWidth - g.roomW) / hourPx;
+        var lead = visHours >= 3 ? 1 : 0;   /* one hour of context, but never push the booking off a narrow screen */
+        var left = Math.floor((min - data.axis.start) / 60 - lead) * hourPx;   /* whole-hour start */
+        var max = Math.max(0, scrollerEl.scrollWidth - scrollerEl.clientWidth);
+        left = Math.max(0, Math.min(left, max));
+        if (smooth && scrollerEl.scrollTo) { scrollerEl.scrollTo({ left: left, behavior: 'smooth' }); }
+        else { scrollerEl.scrollLeft = left; }
+    }
+    function snap15(m) { return Math.round(m / 15) * 15; }
+    function updateRange() {
+        var out = $('#calRange');
+        if (!out) { return; }
+        var g = state.view === 'multi' ? matrixGeometry() : null;
+        if (!g) { out.textContent = ''; return; }
+        var vis = Math.max(0, scrollerEl.clientWidth - g.roomW);
+        var a = data.axis.start + (scrollerEl.scrollLeft / g.trackW) * g.span;
+        var b = data.axis.start + ((scrollerEl.scrollLeft + vis) / g.trackW) * g.span;
+        a = Math.max(data.axis.start, snap15(a));
+        b = Math.min(data.axis.end, snap15(b));
+        out.textContent = '';
+        out.appendChild(document.createTextNode((a <= data.axis.start && b >= data.axis.end) ? 'Showing the full day' : 'Viewing ' + fmtTime(a) + ' \u2013 ' + fmtTime(b)));
+        var live = data.appointments.filter(function (x) { return x.date === data.date && x.status !== 'cancelled' && x.status !== 'no_show'; });
+        var before = live.filter(function (x) { return x.end <= a; }).sort(function (x, y) { return y.start - x.start; });
+        var after = live.filter(function (x) { return x.start >= b; }).sort(function (x, y) { return x.start - y.start; });
+        function jump(label, target) {
+            var btn = el('button', 'cal-offscreen', label);
+            btn.type = 'button';
+            btn.title = 'Scroll to ' + fmtTime(target.start);
+            btn.addEventListener('click', function () { scrollToMinute(target.start, true); });
+            out.appendChild(btn);
+        }
+        if (before.length) { jump('\u2190 ' + before.length + (before.length === 1 ? ' booking earlier' : ' bookings earlier'), before[0]); }
+        if (after.length) { jump(after.length + (after.length === 1 ? ' booking later' : ' bookings later') + ' \u2192', after[0]); }
+    }
+    function applyFocus() {
+        var key = state.view + '|' + state.date;
+        if (state.view === 'multi') { fitHours(); }
+        var changed = key !== lastFocusKey;
+        lastFocusKey = key;
+        var multi = state.view === 'multi';
+        jumpFocusBtn.hidden = !multi;
+        jumpFocusBtn.disabled = data.first_start === null || data.first_start === undefined;
+        jumpNowBtn.hidden = !(multi && data.now_min !== null && data.now_min >= data.axis.start && data.now_min <= data.axis.end);
+        if (!multi) {
+            if (changed) { scrollerEl.scrollLeft = 0; }
+            updateRange();
+            return;
+        }
+        if (changed) { scrollToMinute(data.focus.minute, false); }
+        updateRange();
+    }
+    scrollerEl.addEventListener('scroll', function () {
+        if (rangeRaf) { return; }
+        rangeRaf = requestAnimationFrame(function () { rangeRaf = 0; updateRange(); });
+    }, { passive: true });
+    window.addEventListener('resize', function () { if (data) { if (state.view === 'multi') { fitHours(); } updateRange(); } });
+    jumpFocusBtn.addEventListener('click', function () { if (data.first_start !== null && data.first_start !== undefined) { scrollToMinute(data.first_start, true); } else { toast('No bookings on this date.'); } });
+    jumpNowBtn.addEventListener('click', function () { var n = nowMinute(); if (n !== null) { scrollToMinute(n, true); } });
 
     function nowMinute() {
         if (data.now_min === null) { return null; }
-        return data.now_min + (Date.now() - loadedAt) / 60000;
+        var base = (typeof data.now_exact === 'number') ? data.now_exact : data.now_min;
+        return base + (Date.now() - loadedAt) / 60000;
     }
 
     function assignLanes(items) {
@@ -370,12 +462,14 @@
         var edge = nm < axis.start ? 'start' : (nm > axis.end ? 'end' : '');
         var at = edge === 'start' ? axis.start : (edge === 'end' ? axis.end : nm);
         wrap.hidden = false;
+        var headEl = $('.mx-head', bodyEl);
+        wrap.style.top = (headEl ? headEl.offsetHeight : 0) + 'px';
         wrap.classList.toggle('is-start', edge === 'start');
         wrap.classList.toggle('is-end', edge === 'end');
         var left = pct(at, axis) + '%';
         wrap.firstChild.style.left = left;
         tag.style.left = left;
-        tag.textContent = fmtTime(nm) + (edge === 'end' ? ' · CLOSED' : (edge === 'start' ? ' · NOT YET OPEN' : ' · LIVE'));
+        tag.textContent = fmtTime(Math.floor(nm)) + (edge === 'end' ? ' · CLOSED' : (edge === 'start' ? ' · NOT YET OPEN' : ' · LIVE'));
     }
 
     function roomName(id) {
@@ -407,17 +501,44 @@
         var axis = data.axis;
         var list = el('div', 'day-list');
         var nm = nowMinute();
-        for (var h = axis.start; h < axis.end; h += 60) {
-            var hour = h;
+        var dayItems = data.appointments.filter(function (a) { return a.date === data.date; });
+        /* Hours before the first booking (or after the last) collapse into one expandable row. */
+        var firstStart = dayItems.length ? Math.min.apply(null, dayItems.map(function (a) { return a.start; })) : data.focus.minute;
+        var focusHour = Math.floor(Math.min(data.focus.minute, firstStart) / 60) * 60;
+        var lastEnd = dayItems.length ? Math.max.apply(null, dayItems.map(function (a) { return a.end; })) : axis.end;
+        var showFrom = Math.max(axis.start, Math.min(focusHour - 60, axis.end - 60));
+        var showTo = Math.min(axis.end, Math.max(Math.ceil(lastEnd / 60) * 60 + 60, showFrom + 60));
+        if (nm !== null && nm >= axis.start && nm < axis.end) { showFrom = Math.min(showFrom, Math.floor(nm / 60) * 60); showTo = Math.max(showTo, Math.floor(nm / 60) * 60 + 60); }
+        if (showFrom - axis.start < 120) { showFrom = axis.start; }
+        if (axis.end - showTo < 120) { showTo = axis.end; }
+        function collapsedRow(from, to) {
+            var row = el('div', 'day-row day-collapsed');
+            row.appendChild(el('div', 'day-hour', '\u2026'));
+            var cell = el('div', 'day-slots');
+            var b = el('button', 'day-expand', 'Show ' + fmtTime(from) + ' \u2013 ' + fmtTime(to) + ' (' + ((to - from) / 60) + ' hrs, no bookings)');
+            b.type = 'button';
+            b.addEventListener('click', function () {
+                var frag = document.createDocumentFragment();
+                for (var x = from; x < to; x += 60) { frag.appendChild(hourRow(x)); }
+                row.parentNode.replaceChild(frag, row);
+            });
+            cell.appendChild(b);
+            row.appendChild(cell);
+            return row;
+        }
+        function hourRow(hour) {
             var row = el('div', 'day-row' + (nm !== null && nm >= hour && nm < hour + 60 ? ' is-now' : ''));
             row.appendChild(el('div', 'day-hour', fmtTime(hour)));
             var slots = el('div', 'day-slots');
-            var items = data.appointments.filter(function (a) { return a.date === data.date && a.start >= hour && a.start < hour + 60; });
+            var items = dayItems.filter(function (a) { return a.start >= hour && a.start < hour + 60; });
             if (!items.length) { slots.appendChild(el('span', 'day-empty', 'No appointments start this hour')); }
             items.forEach(function (a) { slots.appendChild(dayCard(a)); });
             row.appendChild(slots);
-            list.appendChild(row);
+            return row;
         }
+        if (showFrom > axis.start) { list.appendChild(collapsedRow(axis.start, showFrom)); }
+        for (var h = showFrom; h < showTo; h += 60) { list.appendChild(hourRow(h)); }
+        if (showTo < axis.end) { list.appendChild(collapsedRow(showTo, axis.end)); }
         return list;
     }
 
@@ -465,7 +586,10 @@
         list.innerHTML = '';
         $('#openKicker').textContent = 'Ready for Walk-ins · ' + dateShort(state.date);
         if (!data.openings.length) {
-            var msg = state.date < today ? 'Past dates cannot take new bookings.' : 'No open suites for this date. Rooms under cleaning or maintenance are excluded.';
+            var msg = state.date < today ? 'Past dates cannot take new bookings.'
+                : (data.day && data.day.blocked !== null ? 'This date is blocked' + (data.day.blocked ? ': ' + data.day.blocked : '') + '. No bookings can be taken.'
+                : (data.day && !data.day.is_open ? 'The spa is closed on this day.'
+                : 'No open suites for this date. Rooms under cleaning or maintenance are excluded.'));
             list.appendChild(el('li', 'empty', msg));
             return;
         }
@@ -592,6 +716,8 @@
         box.appendChild(badges);
 
         var dl = el('dl', 'ins-grid');
+        dlItem(dl, 'First Name', a.customer_first || '—');
+        dlItem(dl, 'Last Name', a.customer_last || '—');
         dlItem(dl, 'Sanctuary Suite', a.room_name, a.room_type);
         dlItem(dl, 'Time Slot', a.start_label + ' – ' + a.end_label, a.date_label + ' · ' + fmtDur(a.duration));
         dlItem(dl, 'Ritual', a.service_name, a.duration + ' min');

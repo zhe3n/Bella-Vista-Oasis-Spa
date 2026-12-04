@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 require_once __DIR__ . '/appointments-data.php';
 
 const ML_IMG_MAX = 3145728;
@@ -138,14 +140,14 @@ function ml_tiers_raw(PDO $pdo): array
 function ml_members_raw(PDO $pdo, array $tiers): array
 {
     $sql = "SELECT m.id AS mid, m.customer_id, m.membership_type, m.tier_id, m.start_date, m.expiry_date, m.membership_status,
-                   c.full_name, c.email, c.phone,
+                   " . CNAME_SQL_C . " AS full_name, c.email, c.phone,
                    (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.customer_id = m.customer_id AND p.payment_status = 'paid') AS spent,
                    (SELECT COALESCE(SUM(l.points), 0) FROM loyalty_transactions l WHERE l.customer_id = m.customer_id AND l.status = 'completed') AS balance,
                    (SELECT COALESCE(SUM(l.points), 0) FROM loyalty_transactions l WHERE l.customer_id = m.customer_id AND l.status = 'completed' AND l.points > 0) AS lifetime
             FROM memberships m
             JOIN customers c ON c.id = m.customer_id
             WHERE m.id = (SELECT MAX(x.id) FROM memberships x WHERE x.customer_id = m.customer_id)
-            ORDER BY c.full_name";
+            ORDER BY " . CNAME_SQL_C;
     $today = date('Y-m-d');
     $out = [];
     foreach ($pdo->query($sql)->fetchAll() as $r) {
@@ -345,13 +347,13 @@ function ml_members(PDO $pdo, array $p): array
 function ml_customers(PDO $pdo, string $q): array
 {
     $q = trim($q);
-    $sql = 'SELECT id, full_name, email FROM customers';
+    $sql = 'SELECT c.id, ' . CNAME_SQL_C . ' AS full_name, c.email FROM customers c';
     $a = [];
     if ($q !== '') {
-        $sql .= ' WHERE full_name LIKE ? OR email LIKE ?';
+        $sql .= ' WHERE ' . CNAME_SEARCH_C . ' LIKE ? OR c.email LIKE ?';
         $a = ['%' . $q . '%', '%' . $q . '%'];
     }
-    $st = $pdo->prepare($sql . ' ORDER BY full_name LIMIT 30');
+    $st = $pdo->prepare($sql . ' ORDER BY ' . CNAME_SQL_C . ' LIMIT 30');
     $st->execute($a);
     $tiers = ml_tiers_raw($pdo);
     $byC = [];
@@ -408,7 +410,7 @@ function ml_ledger_sql(array $p, array &$args): string
     }
     $q = trim((string)($p['q'] ?? ''));
     if ($q !== '') {
-        $w[] = '(c.full_name LIKE ? OR l.transaction_code LIKE ? OR l.description LIKE ?)';
+        $w[] = '(' . CNAME_SEARCH_C . ' LIKE ? OR l.transaction_code LIKE ? OR l.description LIKE ?)';
         $like = '%' . $q . '%';
         array_push($args, $like, $like, $like);
     }
@@ -446,7 +448,7 @@ function ml_ledger(PDO $pdo, array $p): array
     $total = (int)$cnt->fetchColumn();
     $pages = max(1, (int)ceil($total / $per));
     $page = min($page, $pages);
-    $sql = "SELECT l.*, c.full_name,
+    $sql = "SELECT l.*, " . CNAME_SQL_C . " AS full_name,
                    (SELECT COALESCE(t.tier_name, m.membership_type) FROM memberships m LEFT JOIN membership_tiers t ON t.id = m.tier_id WHERE m.customer_id = l.customer_id ORDER BY m.id DESC LIMIT 1) AS tier_name
             FROM loyalty_transactions l JOIN customers c ON c.id = l.customer_id
             WHERE $where ORDER BY l.created_at $dir, l.id $dir LIMIT $per OFFSET " . (($page - 1) * $per);
@@ -458,7 +460,7 @@ function ml_ledger(PDO $pdo, array $p): array
 
 function ml_tx_detail(PDO $pdo, int $id): array
 {
-    $st = $pdo->prepare("SELECT l.*, c.full_name, c.email, a.full_name AS admin_name,
+    $st = $pdo->prepare("SELECT l.*, " . CNAME_SQL_C . " AS full_name, c.email, a.full_name AS admin_name,
                    (SELECT COALESCE(t.tier_name, m.membership_type) FROM memberships m LEFT JOIN membership_tiers t ON t.id = m.tier_id WHERE m.customer_id = l.customer_id ORDER BY m.id DESC LIMIT 1) AS tier_name
             FROM loyalty_transactions l JOIN customers c ON c.id = l.customer_id LEFT JOIN administrators a ON a.id = l.processed_by WHERE l.id = ?");
     $st->execute([$id]);
@@ -501,7 +503,7 @@ function ml_member(PDO $pdo, int $cid): ?array
 
 function ml_customer(PDO $pdo, int $cid): ?array
 {
-    $st = $pdo->prepare('SELECT id, full_name, email, phone FROM customers WHERE id = ?');
+    $st = $pdo->prepare('SELECT c.id, ' . CNAME_SQL_C . ' AS full_name, c.email, c.phone FROM customers c WHERE c.id = ?');
     $st->execute([$cid]);
     return $st->fetch() ?: null;
 }

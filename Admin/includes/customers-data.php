@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 require_once __DIR__ . '/dashboard-data.php';
 require_once __DIR__ . '/appointments-data.php';
 
@@ -110,7 +112,7 @@ function cm_where(array $f): array
         $like = '%' . addcslashes($f['q'], '\\%_') . '%';
         $id   = preg_match('/^(?:cus-?|#)?(\d{1,9})$/i', $f['q'], $m) ? (int)$m[1] : 0;
         $dig  = (string)preg_replace('/\D+/', '', $f['q']);
-        $sql  = '(c.full_name LIKE ? OR c.email LIKE ? OR c.phone LIKE ? OR c.id = ?';
+        $sql  = '(' . CNAME_SEARCH_C . ' LIKE ? OR c.email LIKE ? OR c.phone LIKE ? OR c.id = ?';
         array_push($p, $like, $like, $like, $id);
         if (strlen($dig) >= 3) {
             $sql .= " OR REGEXP_REPLACE(COALESCE(c.phone, ''), '[^0-9]', '') LIKE ?";
@@ -150,9 +152,9 @@ function cm_where(array $f): array
 function cm_order(string $sort): string
 {
     return match ($sort) {
-        'name'         => 'c.full_name ASC, c.id ASC',
-        'spending'     => 'COALESCE(p.spent, 0) DESC, c.full_name ASC',
-        'appointments' => 'COALESCE(a.appts, 0) DESC, c.full_name ASC',
+        'name'         => CNAME_SQL_C . ' ASC, c.id ASC',
+        'spending'     => 'COALESCE(p.spent, 0) DESC, ' . CNAME_SQL_C . ' ASC',
+        'appointments' => 'COALESCE(a.appts, 0) DESC, ' . CNAME_SQL_C . ' ASC',
         default        => 'c.registered_at DESC, c.id DESC',
     };
 }
@@ -162,11 +164,15 @@ function cm_order(string $sort): string
 function cm_row_out(array $r, array $topService = []): array
 {
     $id = (int)$r['id'];
+    $nm = cname_parts($r['first_name'] ?? null, $r['last_name'] ?? null, $r['full_name'] ?? null);
     return [
         'id'         => $id,
         'code'       => cm_code($id),
-        'name'       => (string)$r['full_name'],
-        'initials'   => name_initials((string)$r['full_name']),
+        'name'       => $nm['display'],
+        'first_name_shown' => $nm['first'],
+        'last_name_shown'  => $nm['last'],
+        'name_derived'     => $nm['derived'],
+        'initials'   => name_initials($nm['display']),
         'photo'      => cm_photo_url($r['profile_photo'] ?? null),
         'email'      => (string)($r['email'] ?? ''),
         'phone'      => (string)($r['phone'] ?? ''),
@@ -796,13 +802,21 @@ function cm_walkin(PDO $pdo, array $in): array
         }
         $reused = true;
     } else {
-        $name  = trim((string)preg_replace('/\s+/', ' ', (string)($in['name'] ?? '')));
+        $clean = static fn($v): string => trim((string)preg_replace('/\s+/u', ' ', (string)$v));
+        $first = $clean($in['first_name'] ?? '');
+        $last  = $clean($in['last_name'] ?? '');
+        if ($first === '' && $last === '' && isset($in['name'])) {
+            /* older callers that still send one combined field */
+            $parts = explode(' ', $clean($in['name']), 2);
+            $first = $parts[0];
+            $last  = $parts[1] ?? '';
+        }
         $phone = trim((string)($in['phone'] ?? ''));
         $email = strtolower(trim((string)($in['email'] ?? '')));
-        if ($name === '') { return $fail('Enter the guest’s name.'); }
-        $parts = explode(' ', $name, 2);
-        [$err, $d] = cm_clean_input(['first_name' => $parts[0], 'last_name' => $parts[1] ?? $parts[0], 'email' => $email, 'phone' => $phone], false);
-        unset($err['last_name']);
+        if ($first === '') { return $fail('Enter the guest’s first name.', ['fields' => ['first_name' => 'First name is required.']]); }
+        if ($last === '')  { return $fail('Enter the guest’s last name.', ['fields' => ['last_name' => 'Last name is required.']]); }
+        $name = $first . ' ' . $last;
+        [$err, $d] = cm_clean_input(['first_name' => $first, 'last_name' => $last, 'email' => $email, 'phone' => $phone], false);
         if ($err) { return $fail(reset($err), ['fields' => $err]); }
 
         $dup = cm_find_duplicate($pdo, $email, $phone);
@@ -813,7 +827,7 @@ function cm_walkin(PDO $pdo, array $in): array
             $pdo->prepare(
                 "INSERT INTO customers (full_name, first_name, last_name, email, phone, customer_status, registered_at)
                  VALUES (?, ?, ?, ?, ?, 'active', ?)"
-            )->execute([$name, $parts[0], $parts[1] ?? null, $email !== '' ? $email : null, $phone, now()]);
+            )->execute([$name, $first, $last, $email !== '' ? $email : null, $phone, now()]);
             $customerId = (int)$pdo->lastInsertId();
             $created = true;
         }

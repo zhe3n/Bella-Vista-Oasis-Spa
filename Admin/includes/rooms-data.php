@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 require_once __DIR__ . '/calendar-data.php';
 
 const RM_STATUSES = ['available', 'cleaning', 'maintenance'];
@@ -138,7 +140,7 @@ function rm_load(PDO $pdo): array
     }
 
     $stmt = $pdo->prepare(
-        "SELECT a.room_id, a.start_time, a.end_time, c.full_name AS customer, s.service_name
+        "SELECT a.room_id, a.start_time, a.end_time, " . CNAME_SQL_C . " AS customer, s.service_name
          FROM appointments a LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
          WHERE a.appointment_date = ? AND a.appointment_status IN ('pending', 'confirmed', 'completed')
          ORDER BY a.start_time ASC"
@@ -275,7 +277,7 @@ function rm_schedule(PDO $pdo, int $roomId): array
 {
     $today = date('Y-m-d');
     $stmt  = $pdo->prepare(
-        "SELECT a.id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, c.full_name AS customer, s.service_name, t.full_name AS therapist
+        "SELECT a.id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, " . CNAME_SQL_C . " AS customer, s.service_name, t.full_name AS therapist
          FROM appointments a
          LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id LEFT JOIN therapists t ON t.id = a.therapist_id
          WHERE a.room_id = ? AND a.appointment_date >= ?

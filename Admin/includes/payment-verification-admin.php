@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 /*
  * Admin side of online payment verification. Reuses the existing billing engine
  * (bill_figures / bill_sync_status) so the Payment Management ledger, the
@@ -58,6 +60,8 @@ function pvx_row_out(array $r): array
         'appointment_id' => (int)$r['appointment_id'],
         'code'           => pv_code((int)$r['appointment_id']),
         'customer'       => (string)($r['customer_name'] ?? 'Unknown guest'),
+        'customer_first' => cname_parts($r['customer_first_raw'] ?? null, $r['customer_last_raw'] ?? null, $r['customer_full_raw'] ?? ($r['customer_name'] ?? null))['first'],
+        'customer_last'  => cname_parts($r['customer_first_raw'] ?? null, $r['customer_last_raw'] ?? null, $r['customer_full_raw'] ?? ($r['customer_name'] ?? null))['last'],
         'service'        => (string)($r['service_name'] ?? '—'),
         'appt_date'      => $r['appointment_date'] ? date('M j, Y', strtotime((string)$r['appointment_date'])) . ' · ' . date('g:i A', strtotime((string)$r['start_time'])) : '—',
         'total'          => $total,
@@ -95,7 +99,7 @@ function pvx_list(PDO $pdo, string $status = 'pending_verification', int $limit 
     $st = $pdo->prepare(
         "SELECT p.id, p.appointment_id, p.amount, p.payment_method, p.external_reference, p.payment_type, p.total_amount, p.expected_amount,
                 p.remaining_balance, p.screenshot_path, p.verification_status, p.rejection_reason, p.verified_at, p.submitted_at, p.resubmit_count,
-                p.invoice_number, p.balance_before, p.balance_after, c.full_name AS customer_name, s.service_name, adm.full_name AS verifier,
+                p.invoice_number, p.balance_before, p.balance_after, " . CNAME_SQL_C . " AS customer_name, c.first_name AS customer_first_raw, c.last_name AS customer_last_raw, c.full_name AS customer_full_raw, s.service_name, adm.full_name AS verifier,
                 a.appointment_date, a.start_time, a.total_amount AS appt_total, a.appointment_status AS appt_status, a.payment_status AS appt_ps,
                 (SELECT COALESCE(SUM(v.amount), 0) FROM payments v WHERE v.appointment_id = p.appointment_id AND v.id <> p.id AND v.payment_status IN ('paid', 'deposit')) AS valid_paid
            FROM payments p
@@ -116,7 +120,7 @@ function pvx_one(PDO $pdo, int $id): ?array
     $st = $pdo->prepare(
         "SELECT p.id, p.appointment_id, p.amount, p.payment_method, p.external_reference, p.payment_type, p.total_amount, p.expected_amount,
                 p.remaining_balance, p.screenshot_path, p.verification_status, p.rejection_reason, p.verified_at, p.submitted_at, p.resubmit_count,
-                p.invoice_number, p.balance_before, p.balance_after, c.full_name AS customer_name, s.service_name, adm.full_name AS verifier,
+                p.invoice_number, p.balance_before, p.balance_after, " . CNAME_SQL_C . " AS customer_name, c.first_name AS customer_first_raw, c.last_name AS customer_last_raw, c.full_name AS customer_full_raw, s.service_name, adm.full_name AS verifier,
                 a.appointment_date, a.start_time, a.total_amount AS appt_total, a.appointment_status AS appt_status, a.payment_status AS appt_ps,
                 (SELECT COALESCE(SUM(v.amount), 0) FROM payments v WHERE v.appointment_id = p.appointment_id AND v.id <> p.id AND v.payment_status IN ('paid', 'deposit')) AS valid_paid
            FROM payments p
@@ -206,7 +210,7 @@ function pvx_appts(PDO $pdo, string $kind, int $limit = 100): array
         ? '(SELECT MAX(COALESCE(p.payment_date, p.created_at)) FROM payments p WHERE p.appointment_id = a.id) DESC, a.id DESC'
         : 'a.appointment_date ASC, a.start_time ASC';
     $rows = $pdo->query(
-        "SELECT a.id, a.appointment_date, a.start_time, a.appointment_status, a.payment_status, a.payment_choice, c.full_name AS customer_name, s.service_name,
+        "SELECT a.id, a.appointment_date, a.start_time, a.appointment_status, a.payment_status, a.payment_choice, " . CNAME_SQL_C . " AS customer_name, c.first_name AS customer_first_raw, c.last_name AS customer_last_raw, c.full_name AS customer_full_raw, s.service_name,
                 (SELECT COUNT(*) FROM payments pv WHERE pv.appointment_id = a.id AND pv.verification_status = 'pending_verification') AS pending_n,
                 (SELECT MAX(COALESCE(p.payment_date, p.created_at)) FROM payments p WHERE p.appointment_id = a.id AND p.payment_status IN ('paid', 'deposit')) AS last_paid
            FROM appointments a

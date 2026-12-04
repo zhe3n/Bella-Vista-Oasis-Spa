@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 const SCHEDULE_PER_PAGE = 5;
 
 function dash_status_map(): array
@@ -245,7 +247,7 @@ function get_notifications(PDO $pdo, int $adminId): array
 function get_booking_options(PDO $pdo): array
 {
     return [
-        'customers'  => $pdo->query('SELECT id, full_name FROM customers ORDER BY full_name ASC')->fetchAll(),
+        'customers'  => $pdo->query('SELECT c.id, ' . CNAME_SQL_C . ' AS full_name FROM customers c ORDER BY ' . CNAME_SQL_C . ' ASC')->fetchAll(),
         'services'   => $pdo->query('SELECT id, service_name, duration, price FROM services ORDER BY service_name ASC')->fetchAll(),
         'therapists' => $pdo->query("SELECT id, full_name FROM therapists WHERE availability_status <> 'on_leave' ORDER BY full_name ASC")->fetchAll(),
         'rooms'      => $pdo->query("SELECT id, room_name, room_type FROM rooms WHERE room_status <> 'maintenance' ORDER BY room_name ASC")->fetchAll(),
@@ -264,7 +266,7 @@ function fetch_schedule(PDO $pdo, string $date, string $status, string $q, int $
         $params[] = $status;
     }
     if ($q !== '') {
-        $where   .= ' AND c.full_name LIKE ?';
+        $where   .= ' AND ' . CNAME_SEARCH_C . ' LIKE ?';
         $params[] = '%' . addcslashes($q, '\\%_') . '%';
     }
 
@@ -292,7 +294,7 @@ function fetch_schedule(PDO $pdo, string $date, string $status, string $q, int $
 
     $stmt = $pdo->prepare(
         'SELECT a.id, a.start_time, a.end_time, a.appointment_status, a.payment_status, a.total_amount,
-                c.full_name AS guest_name, s.service_name, s.duration,
+                ' . CNAME_SQL_C . ' AS guest_name, s.service_name, s.duration,
                 t.full_name AS therapist_name, r.room_name,
                 COALESCE(p.paid_amount, 0) AS paid_amount'
         . $from .

@@ -108,6 +108,9 @@ require __DIR__ . '/includes/header.php';
         </div>
         <div class="cal-head-meta">
             <span class="chip-total" id="calHours"></span>
+            <span class="cal-range" id="calRange" aria-live="polite"></span>
+            <button type="button" class="btn btn-outline btn-sm" id="calJumpFocus" hidden>Jump to bookings</button>
+            <button type="button" class="btn btn-outline btn-sm" id="calJumpNow" hidden>Jump to now</button>
             <span class="cal-hint" id="calHint">Click any open slot to reserve or a card to inspect</span>
         </div>
     </header>

@@ -209,10 +209,14 @@ require __DIR__ . '/includes/header.php';
                 <button type="button" class="btn btn-soft btn-sm" id="cwUseNew">Register as new guest instead</button>
             </div>
             <div class="form-grid">
-                <div class="field field-full cm-suggest-wrap">
-                    <label for="cwName">Customer name *</label>
-                    <input id="cwName" name="name" maxlength="150" autocomplete="off" required>
+                <div class="field cm-suggest-wrap">
+                    <label for="cwFirst">First name *</label>
+                    <input id="cwFirst" name="first_name" maxlength="80" autocomplete="off" required>
                     <ul class="cm-suggest" id="cwSuggest" hidden></ul>
+                </div>
+                <div class="field">
+                    <label for="cwLast">Last name *</label>
+                    <input id="cwLast" name="last_name" maxlength="80" autocomplete="off" required>
                 </div>
                 <div class="field"><label for="cwPhone">Contact number *</label><input id="cwPhone" name="phone" type="tel" maxlength="30" required></div>
                 <div class="field"><label for="cwEmail">Email (optional)</label><input id="cwEmail" name="email" type="email" maxlength="150"></div>

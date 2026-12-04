@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 require_once __DIR__ . '/dashboard-data.php';
 require_once __DIR__ . '/booking-rules.php';
 
@@ -107,7 +109,7 @@ function appt_where(array $f, bool $withStatus): array
     }
     if ($f['q'] !== '') {
         $like  = '%' . addcslashes($f['q'], '\\%_') . '%';
-        $parts = ['c.full_name LIKE ?', 's.service_name LIKE ?', 'c.email LIKE ?'];
+        $parts = ['' . CNAME_SEARCH_C . ' LIKE ?', 's.service_name LIKE ?', 'c.email LIKE ?'];
         $p[]   = $like;
         $p[]   = $like;
         $p[]   = $like;
@@ -169,7 +171,7 @@ function appt_fetch(PDO $pdo, array $f): array
     $stmt = $pdo->prepare(
         'SELECT a.id, a.customer_id, a.service_id, a.room_id, a.therapist_id,
                 a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status, a.total_amount,
-                c.full_name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
+                ' . CNAME_SQL_C . ' AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
                 s.service_name, s.duration,
                 t.full_name AS therapist_name, r.room_name,
                 COALESCE(p.paid_amount, 0) AS paid_amount, a.is_pregnant, a.downpayment_amount, a.guest_count'
@@ -415,7 +417,7 @@ function appt_detail(PDO $pdo, int $id): ?array
     $stmt = $pdo->prepare(
         'SELECT a.id, a.customer_id, a.service_id, a.room_id, a.therapist_id,
                 a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status, a.total_amount,
-                c.full_name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
+                ' . CNAME_SQL_C . ' AS customer_name, c.first_name AS customer_first_raw, c.last_name AS customer_last_raw, c.full_name AS customer_full_raw, c.email AS customer_email, c.phone AS customer_phone,
                 s.service_name, s.duration,
                 t.full_name AS therapist_name, r.room_name,
                 COALESCE(p.paid_amount, 0) AS paid_amount,
@@ -428,6 +430,7 @@ function appt_detail(PDO $pdo, int $id): ?array
         return null;
     }
 
+    $nameParts = cname_parts($a['customer_first_raw'] ?? null, $a['customer_last_raw'] ?? null, $a['customer_full_raw'] ?? ($a['customer_name'] ?? null));
     $tgSlots = tg_assigned_many($pdo, [$id])[$id] ?? [];
     $tgStored = $pdo->prepare('SELECT therapists_required FROM appointments WHERE id = ?');
     $tgStored->execute([$id]);
@@ -486,6 +489,8 @@ function appt_detail(PDO $pdo, int $id): ?array
         'code'            => appt_code((int)$a['id']),
         'customer_id'     => (int)$a['customer_id'],
         'customer_name'   => (string)($a['customer_name'] ?? '—'),
+        'customer_first'  => $nameParts['first'],
+        'customer_last'   => $nameParts['last'],
         'customer_email'  => (string)($a['customer_email'] ?? ''),
         'customer_phone'  => (string)($a['customer_phone'] ?? ''),
         'service_id'      => (int)$a['service_id'],

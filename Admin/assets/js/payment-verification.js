@@ -399,7 +399,8 @@
         $('#pvmKicker').textContent = LABEL[p.status] || 'Payment verification';
 
         var facts = el('div', 'pv-facts');
-        kv(facts, 'Customer', p.customer);
+        kv(facts, 'First Name', p.customer_first || '—');
+        kv(facts, 'Last Name', p.customer_last || '—');
         kv(facts, 'Appointment ID', p.code);
         kv(facts, 'Service booked', p.service + ' · ' + p.appt_date);
         kv(facts, 'Total appointment amount', money(p.total));

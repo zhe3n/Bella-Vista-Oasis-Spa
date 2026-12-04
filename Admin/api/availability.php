@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../includes/customer-name.php';
+
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/appointments-data.php';
 
@@ -61,7 +63,7 @@ try {
     $therapists = $pdo->query('SELECT id, full_name, specialization, availability_status FROM therapists ORDER BY id ASC')->fetchAll();
 
     $stmt = $pdo->prepare(
-        "SELECT a.room_id, a.therapist_id, a.start_time, a.end_time, c.full_name AS customer_name
+        "SELECT a.room_id, a.therapist_id, a.start_time, a.end_time, " . CNAME_SQL_C . " AS customer_name
          FROM appointments a
          LEFT JOIN customers c ON c.id = a.customer_id
          WHERE a.appointment_date = ? AND a.appointment_status NOT IN ('cancelled', 'no_show')

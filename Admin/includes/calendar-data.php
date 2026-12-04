@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 require_once __DIR__ . '/appointments-data.php';
 
 const CAL_VIEWS      = ['multi', 'day', 'week'];
@@ -28,6 +30,31 @@ function cal_hours(PDO $pdo, ?string $date = null): array
         $close = 21 * 60;
     }
     return [$open, $close];
+}
+
+/* Real availability rules for one date: the day's configured hours, whether the spa is open, a blocked date,
+   and rooms with maintenance scheduled that day. Same sources the booking validation uses. */
+function cal_day_rules(PDO $pdo, string $date): array
+{
+    $h = bk_day_hours($pdo, $date);
+    $blocked = null;
+    $maint   = [];
+    try {
+        $stmt = $pdo->prepare('SELECT reason FROM blocked_dates WHERE blocked_date = ? LIMIT 1');
+        $stmt->execute([$date]);
+        $row = $stmt->fetch();
+        if ($row) {
+            $blocked = trim((string)($row['reason'] ?? ''));
+        }
+        $stmt = $pdo->prepare("SELECT room_id FROM room_maintenance_logs WHERE scheduled_date = ? AND maintenance_status <> 'completed'");
+        $stmt->execute([$date]);
+        foreach ($stmt->fetchAll() as $m) {
+            $maint[(int)$m['room_id']] = true;
+        }
+    } catch (Throwable $e) {
+        /* tables optional: no extra restriction */
+    }
+    return ['open' => $h['open'], 'close' => $h['close'], 'is_open' => $h['is_open'], 'blocked' => $blocked, 'maint' => $maint];
 }
 
 function cal_params(array $src): array
@@ -196,7 +223,7 @@ function cal_load_items(PDO $pdo, array $p, string $from, string $to, string $to
     $stmt = $pdo->prepare(
         'SELECT a.id, a.customer_id, a.service_id, a.room_id, a.therapist_id, a.appointment_date, a.start_time, a.end_time,
                 a.appointment_status, a.payment_status, a.total_amount, a.is_pregnant,
-                c.full_name AS customer_name, s.service_name, s.duration, t.full_name AS therapist_name
+                ' . CNAME_SQL_C . ' AS customer_name, s.service_name, s.duration, t.full_name AS therapist_name
          FROM appointments a
          LEFT JOIN customers c  ON c.id = a.customer_id
          LEFT JOIN services s   ON s.id = a.service_id
@@ -300,15 +327,38 @@ function cal_fetch(PDO $pdo, array $p): array
     $items = cal_load_items($pdo, $p, $from, $to, $today, $nowMin);
 
     [$open, $close] = cal_hours($pdo, $p['view'] === 'week' ? null : $p['date']);
-    $axisStart = $open;
-    $axisEnd   = $close;
+    /* The axis is the configured operating hours snapped to whole hours (so every label is a real hour),
+       widened to include any booking that starts earlier or ends later. Nothing is hidden. */
+    $axisStart = intdiv($open, 60) * 60;
+    $axisEnd   = (int)(ceil($close / 60) * 60);
+    $earliest  = null;
+    $upcoming  = null;
     foreach ($items as $it) {
-        if ($it['date'] === $p['date']) {
-            $axisStart = min($axisStart, intdiv($it['start'], 60) * 60);
-            $axisEnd   = max($axisEnd, (int)ceil($it['end'] / 60) * 60);
+        if ($it['date'] !== $p['date']) {
+            continue;
+        }
+        $axisStart = min($axisStart, intdiv($it['start'], 60) * 60);
+        $axisEnd   = max($axisEnd, (int)ceil($it['end'] / 60) * 60);
+        $earliest  = $earliest === null ? $it['start'] : min($earliest, $it['start']);
+        if ($p['date'] === $today && $it['end'] > $nowMin && !in_array($it['status'], ['cancelled', 'no_show', 'completed'], true)) {
+            $upcoming = $upcoming === null ? $it['start'] : min($upcoming, $it['start']);
         }
     }
-    $axisEnd = min($axisEnd, 1440);
+    $axisStart = max(0, $axisStart);
+    $axisEnd   = min(max($axisEnd, $axisStart + 60), 1440);
+
+    /* Where the timeline should open: the earliest booking, else (today) the clock, else the opening time. */
+    $focus = ['minute' => $axisStart, 'reason' => 'opening'];
+    if ($earliest !== null) {
+        $focus = ['minute' => $earliest, 'reason' => 'booking'];
+    }
+    if ($p['date'] === $today) {
+        if ($upcoming !== null) {
+            $focus = ['minute' => $upcoming, 'reason' => 'booking'];
+        } elseif ($nowMin >= $axisStart && $nowMin < $axisEnd && $earliest === null) {
+            $focus = ['minute' => $nowMin, 'reason' => 'now'];
+        }
+    }
 
     $active = cal_day_active($pdo, $p['date']);
     $busy   = [];
@@ -318,9 +368,12 @@ function cal_fetch(PDO $pdo, array $p): array
 
     $minLen    = cal_min_service($pdo);
     $cleanGap  = spa_cleaning_gap($pdo);
-    $canOffer  = $p['date'] >= $today;
-    $winStart  = $p['date'] === $today ? max($axisStart, cal_ceil15($nowMin)) : $axisStart;
-    $winEnd    = $axisEnd;
+    /* Availability follows the real operating hours for the date, never the widened display axis. */
+    $rules     = cal_day_rules($pdo, $p['date']);
+    $dayOpen   = $rules['is_open'] && $rules['blocked'] === null;
+    $canOffer  = $p['date'] >= $today && $dayOpen;
+    $winStart  = $p['date'] === $today ? max($rules['open'], cal_ceil15($nowMin)) : $rules['open'];
+    $winEnd    = $rules['close'];
 
     $counts = [];
     foreach ($items as $it) {
@@ -332,7 +385,7 @@ function cal_fetch(PDO $pdo, array $p): array
     foreach ($roomRows as $r) {
         $rid     = (int)$r['id'];
         $windows = [];
-        if ($canOffer && $r['room_status'] === 'available') {
+        if ($canOffer && $r['room_status'] === 'available' && empty($rules['maint'][$rid])) {
             foreach (cal_free_windows($busy[$rid] ?? [], $winStart, $winEnd, $cleanGap, $minLen) as [$ws, $we]) {
                 $w = ['start' => $ws, 'end' => $we, 'minutes' => $we - $ws, 'is_now' => $p['date'] === $today && $ws <= cal_ceil15($nowMin)];
                 $windows[]  = $w;
@@ -347,6 +400,7 @@ function cal_fetch(PDO $pdo, array $p): array
             'description' => (string)$r['description'],
             'count'       => $counts[$rid] ?? 0,
             'windows'     => $windows,
+            'maint_day'   => !empty($rules['maint'][$rid]),
         ];
     }
     usort($openings, static fn(array $a, array $b): int => [$a['start'], $a['room_id']] <=> [$b['start'], $b['room_id']]);
@@ -380,7 +434,13 @@ function cal_fetch(PDO $pdo, array $p): array
         'label'       => cal_label($p['view'], $p['date']),
         'day_label'   => date('l, F j, Y', strtotime($p['date'])),
         'now_min'     => $p['date'] === $today ? $nowMin : null,
+        'now_exact'   => $p['date'] === $today ? $nowMin + (int)date('s') / 60 : null,
+        'day'         => ['is_open' => $rules['is_open'], 'blocked' => $rules['blocked'], 'open' => $rules['open'], 'close' => $rules['close']],
+        'first_start' => $earliest,
         'axis'        => ['start' => $axisStart, 'end' => $axisEnd],
+        'hours'       => ['open' => $open, 'close' => $close],
+        'focus'       => $focus,
+        'timezone'    => date_default_timezone_get(),
         'gap'         => $cleanGap,
         'min_slot'    => $minLen,
         'rooms'       => $rooms,

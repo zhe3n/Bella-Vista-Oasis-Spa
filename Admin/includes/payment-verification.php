@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 /*
  * Online payment with admin verification: shared library.
  *
@@ -166,7 +168,7 @@ function pv_appointment(PDO $pdo, int $apptId, int $customerId, bool $lock = fal
 {
     $st = $pdo->prepare(
         'SELECT a.id, a.customer_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status,
-                a.total_amount, a.downpayment_amount, a.extra_person_fee, a.payment_choice, s.service_name, c.full_name AS customer_name
+                a.total_amount, a.downpayment_amount, a.extra_person_fee, a.payment_choice, s.service_name, ' . CNAME_SQL_C . ' AS customer_name
            FROM appointments a
            JOIN services s ON s.id = a.service_id
            JOIN customers c ON c.id = a.customer_id
@@ -626,7 +628,7 @@ function pv_customer_overview(PDO $pdo, int $customerId): array
 {
     $st = $pdo->prepare(
         "SELECT a.id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status, a.total_amount, a.downpayment_amount,
-                a.extra_person_fee, a.payment_choice, s.service_name, c.full_name AS customer_name, a.customer_id
+                a.extra_person_fee, a.payment_choice, s.service_name, " . CNAME_SQL_C . " AS customer_name, a.customer_id
            FROM appointments a
            JOIN services s ON s.id = a.service_id
            JOIN customers c ON c.id = a.customer_id

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 require_once __DIR__ . '/appointments-data.php';
 
 const QR_PREFIX   = 'BVO' . 'QR:';
@@ -207,7 +209,7 @@ function qr_activity(PDO $pdo, int $limit = 8): array
     $limit = max(1, min(30, $limit));
     $rows = $pdo->query(
         'SELECT l.id, l.appointment_id, l.activity_type, l.activity_details, l.created_at,
-                c.full_name AS guest, ad.full_name AS staff
+                ' . CNAME_SQL_C . ' AS guest, ad.full_name AS staff
          FROM checkin_activity_logs l
          LEFT JOIN appointments a ON a.id = l.appointment_id
          LEFT JOIN customers c    ON c.id = a.customer_id
@@ -248,7 +250,7 @@ function qr_appt(PDO $pdo, int $id, bool $lock = false): ?array
     $stmt = $pdo->prepare(
         'SELECT a.id, a.customer_id, a.service_id, a.room_id, a.therapist_id,
                 a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status, a.total_amount, a.guest_count,
-                c.full_name AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
+                ' . CNAME_SQL_C . ' AS customer_name, c.email AS customer_email, c.phone AS customer_phone,
                 s.service_name, s.duration,
                 r.room_name, r.room_type,
                 t.full_name AS therapist_name, t.specialization
@@ -500,7 +502,7 @@ function qr_generatable(PDO $pdo, array $s, DateTimeImmutable $now): array
     $statuses = $s['allow_pending'] ? "'confirmed','pending'" : "'confirmed'";
     $stmt = $pdo->prepare(
         "SELECT a.id, a.appointment_date, a.start_time, a.end_time, a.appointment_status,
-                c.full_name AS customer_name, sv.service_name,
+                " . CNAME_SQL_C . " AS customer_name, sv.service_name,
                 (SELECT COUNT(*) FROM appointment_checkins k
                   WHERE k.appointment_id = a.id AND k.checkin_token_hash IS NOT NULL
                     AND k.verification_status IN ('pending','verified') AND k.token_expires_at > ?) AS active_tokens
@@ -975,7 +977,7 @@ function qr_manual_search(PDO $pdo, string $q): array
         $where[] = 'a.id = ?';
         $params[] = (int)$q;
     }
-    $where[]  = 'c.full_name LIKE ?';
+    $where[]  = '' . CNAME_SEARCH_C . ' LIKE ?';
     $params[] = qr_like($q);
     $digits   = preg_replace('/\D+/', '', $q) ?? '';
     if (strlen($digits) >= 3) {
@@ -1164,7 +1166,7 @@ function qr_arrivals(PDO $pdo, string $date, string $filter, string $q, int $pag
     $stmt = $pdo->prepare(
         'SELECT a.id, a.customer_id, a.service_id, a.room_id, a.therapist_id,
                 a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.payment_status, a.total_amount,
-                c.full_name AS customer_name, c.phone AS customer_phone,
+                ' . CNAME_SQL_C . ' AS customer_name, c.phone AS customer_phone,
                 s.service_name, r.room_name, t.full_name AS therapist_name
          FROM appointments a
          LEFT JOIN customers c  ON c.id = a.customer_id

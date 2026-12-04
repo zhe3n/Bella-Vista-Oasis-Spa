@@ -368,7 +368,8 @@
         dmBody.appendChild(top);
 
         var grid = el('div', 'pay-d-grid');
-        kv(grid, 'Guest', t.guest);
+        kv(grid, 'First Name', t.guest_first || '—');
+        kv(grid, 'Last Name', t.guest_last || '—');
         kv(grid, 'Treatment', t.service);
         kv(grid, 'Reservation', t.ref);
         kv(grid, 'Channel', t.channel);

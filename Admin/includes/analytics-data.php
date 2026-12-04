@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 const ANALYTICS_ACTIVE_STATUSES = "'pending', 'confirmed', 'completed'";
 
 function analytics_revenue_condition(): string
@@ -54,7 +56,7 @@ function analytics_daily_report(PDO $pdo, string $day): array
 
     $stmt = $pdo->prepare(
         "SELECT a.id, a.start_time, a.end_time, a.appointment_status, t.id AS tid, t.full_name AS therapist, t.specialization,
-                s.service_name, r.room_name, c.full_name AS customer
+                s.service_name, r.room_name, " . CNAME_SQL_C . " AS customer
          FROM appointments a
          JOIN therapists t ON t.id = a.therapist_id
          LEFT JOIN services s ON s.id = a.service_id
@@ -479,15 +481,15 @@ function analytics_guest_insights(PDO $pdo, string $start, string $end): array
     $returning = (int)$row['returning_guests'];
 
     $stmt = $pdo->prepare(
-        'SELECT c.full_name,
+        'SELECT ' . CNAME_SQL_C . ' AS full_name,
                 COUNT(DISTINCT CASE WHEN a.appointment_status IN (' . ANALYTICS_ACTIVE_STATUSES . ') THEN a.id END) AS bookings,
                 COALESCE(SUM(p.amount), 0) AS spent
          FROM customers c
          JOIN appointments a ON a.customer_id = c.id AND a.appointment_date BETWEEN ? AND ?
          LEFT JOIN payments p ON p.appointment_id = a.id AND ' . analytics_revenue_condition() . '
-         GROUP BY c.id, c.full_name
+         GROUP BY c.id, c.first_name, c.last_name, c.full_name
          HAVING spent > 0
-         ORDER BY spent DESC, bookings DESC, c.full_name ASC
+         ORDER BY spent DESC, bookings DESC, ' . CNAME_SQL_C . ' ASC
          LIMIT 5'
     );
     $stmt->execute([$start, $end]);

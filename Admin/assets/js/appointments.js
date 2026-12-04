@@ -359,6 +359,8 @@
 
             var dl = el('dl', 'detail-grid');
             var contact = [a.customer_email, a.customer_phone].filter(Boolean);
+            dtItem(dl, 'First Name', a.customer_first || '—');
+            dtItem(dl, 'Last Name', a.customer_last || '—');
             dtItem(dl, 'Customer', a.customer_name, contact.join(' · '));
             dtItem(dl, 'Service', a.service_name, a.duration + ' min');
             dtItem(dl, 'Guests', String(a.guests));

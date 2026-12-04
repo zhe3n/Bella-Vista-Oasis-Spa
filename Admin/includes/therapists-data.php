@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/customer-name.php';
+
 require_once __DIR__ . '/calendar-data.php';
 require_once __DIR__ . '/therapist-group.php';
 
@@ -182,7 +184,7 @@ function ta_appt_row(PDO $pdo, int $id, bool $lock = false): ?array
 {
     $stmt = $pdo->prepare(
         'SELECT a.id, a.service_id, a.room_id, a.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.total_amount,
-                c.full_name AS customer, s.service_name, r.room_name, t.full_name AS therapist_name, a.guest_count, a.therapists_required, s.therapist_per_guest
+                ' . CNAME_SQL_C . ' AS customer, s.service_name, r.room_name, t.full_name AS therapist_name, a.guest_count, a.therapists_required, s.therapist_per_guest
          FROM appointments a
          LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN therapists t ON t.id = a.therapist_id
@@ -495,7 +497,7 @@ function ta_load(PDO $pdo): array
     $now   = cal_now_minutes();
 
     $rows = $pdo->query(
-        "SELECT a.id, p.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, c.full_name AS customer, s.service_name
+        "SELECT a.id, p.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, " . CNAME_SQL_C . " AS customer, s.service_name
          FROM " . tg_pairs_sql($pdo) . " p JOIN appointments a ON a.id = p.appointment_id
          LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
          WHERE a.appointment_status IN ('pending', 'confirmed', 'completed')
@@ -606,7 +608,7 @@ function ta_load(PDO $pdo): array
 
     $stmt = $pdo->prepare(
         "SELECT a.id, a.service_id, a.room_id, a.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.total_amount,
-                c.full_name AS customer, s.service_name, r.room_name, t.full_name AS therapist_name, a.guest_count, a.therapists_required, s.therapist_per_guest
+                " . CNAME_SQL_C . " AS customer, s.service_name, r.room_name, t.full_name AS therapist_name, a.guest_count, a.therapists_required, s.therapist_per_guest
          FROM appointments a
          LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN therapists t ON t.id = a.therapist_id
@@ -741,7 +743,7 @@ function ta_week(PDO $pdo, string $anyDate, int $tid = 0): array
     [$from, $to] = cal_range('week', $anyDate);
 
     $stmt = $pdo->prepare(
-        "SELECT a.id, p.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, c.full_name AS customer, s.service_name
+        "SELECT a.id, p.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, " . CNAME_SQL_C . " AS customer, s.service_name
          FROM " . tg_pairs_sql($pdo) . " p JOIN appointments a ON a.id = p.appointment_id
          LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
          WHERE a.appointment_date BETWEEN ? AND ? AND a.appointment_status IN ('pending', 'confirmed', 'completed')
@@ -840,7 +842,7 @@ function ta_detail(PDO $pdo, int $id): ?array
     }
     $stmt = $pdo->prepare(
         "SELECT a.id, a.service_id, a.room_id, a.therapist_id, a.appointment_date, a.start_time, a.end_time, a.appointment_status, a.total_amount,
-                c.full_name AS customer, s.service_name, r.room_name, t.full_name AS therapist_name, a.guest_count, a.therapists_required, s.therapist_per_guest
+                " . CNAME_SQL_C . " AS customer, s.service_name, r.room_name, t.full_name AS therapist_name, a.guest_count, a.therapists_required, s.therapist_per_guest
          FROM appointments a
          LEFT JOIN customers c ON c.id = a.customer_id LEFT JOIN services s ON s.id = a.service_id
          LEFT JOIN rooms r ON r.id = a.room_id LEFT JOIN therapists t ON t.id = a.therapist_id

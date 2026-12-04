@@ -23,7 +23,7 @@ try {
     $from = cm_from($pdo);
     [$where, $params] = cm_where($f);
     $stmt = $pdo->prepare(
-        "SELECT c.id, c.full_name, c.email, c.phone, c.registered_at, c.customer_status,
+        "SELECT c.id, " . CNAME_SQL_C . " AS full_name, c.email, c.phone, c.registered_at, c.customer_status,
                 m.membership_type AS tier, COALESCE(a.appts, 0) AS appts, COALESCE(p.spent, 0) AS spent
          $from $where ORDER BY " . cm_order($f['sort'])
     );

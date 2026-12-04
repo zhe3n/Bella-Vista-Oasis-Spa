@@ -376,7 +376,7 @@
     function welcomeSms(c) {
         var phone = (c.phone || '').replace(/[^\d+]/g, '');
         if (!phone) { toast('Add a contact number for this guest first.'); return; }
-        var first = (c.first_name || c.name.split(' ')[0] || '').trim();
+        var first = (c.first_name || c.first_name_shown || '').trim();
         var body = 'Welcome to Bella Vista Oasis' + (first ? ', ' + first : '') + '. We are delighted to have you. Reply to this message anytime for bookings or special requests.';
         ask('Send concierge welcome?',
             'This opens your messaging app with a welcome message for ' + c.name + ' (' + c.phone + '). Nothing is sent until you press send there.',
@@ -553,8 +553,9 @@
 
     function setExisting(g) {
         $('#cwCustomerId').value = String(g.id);
-        $('#cwName').value = g.name; $('#cwPhone').value = g.phone || ''; $('#cwEmail').value = g.email || '';
-        ['cwName', 'cwPhone', 'cwEmail'].forEach(function (id) { $('#' + id).readOnly = true; });
+        $('#cwFirst').value = g.first_name_shown || g.name || ''; $('#cwLast').value = g.last_name_shown || '';
+        $('#cwPhone').value = g.phone || ''; $('#cwEmail').value = g.email || '';
+        ['cwFirst', 'cwLast', 'cwPhone', 'cwEmail'].forEach(function (id) { $('#' + id).readOnly = true; });
         $('#cwExistingName').textContent = g.name;
         $('#cwExistingCode').textContent = '(' + g.code + ')';
         $('#cwExisting').hidden = false;
@@ -562,7 +563,7 @@
     }
     function clearExisting(keepText) {
         $('#cwCustomerId').value = '';
-        ['cwName', 'cwPhone', 'cwEmail'].forEach(function (id) { var n = $('#' + id); n.readOnly = false; if (!keepText) { n.value = ''; } });
+        ['cwFirst', 'cwLast', 'cwPhone', 'cwEmail'].forEach(function (id) { var n = $('#' + id); n.readOnly = false; if (!keepText) { n.value = ''; } });
         $('#cwExisting').hidden = true;
     }
     function openWalk(guest) {
@@ -587,13 +588,13 @@
             $('#cwSave').textContent = 'Register & Book';
         }
         openModal(walkModal);
-        (guest ? $('#cwService') : $('#cwName')).focus();
+        (guest ? $('#cwService') : $('#cwFirst')).focus();
     }
     $('#cmWalkin').addEventListener('click', function () { openWalk(null); });
-    $('#cwUseNew').addEventListener('click', function () { clearExisting(true); $('#cwName').focus(); });
+    $('#cwUseNew').addEventListener('click', function () { clearExisting(true); $('#cwFirst').focus(); });
 
     var suggest = debounce(function () {
-        var q = $('#cwName').value.trim();
+        var q = ($('#cwFirst').value + ' ' + $('#cwLast').value).trim();
         if ($('#cwCustomerId').value || q.length < 2) { suggestEl.hidden = true; return; }
         api('/customers.php?stats=0&per=5&q=' + encodeURIComponent(q)).then(function (d) {
             if (!d.ok || !d.rows.length || $('#cwCustomerId').value) { suggestEl.hidden = true; return; }
@@ -611,7 +612,8 @@
             suggestEl.hidden = false;
         });
     }, 250);
-    $('#cwName').addEventListener('input', suggest);
+    $('#cwFirst').addEventListener('input', suggest);
+    $('#cwLast').addEventListener('input', suggest);
     document.addEventListener('click', function (ev) { if (!ev.target.closest('.cm-suggest-wrap')) { suggestEl.hidden = true; } });
 
     walkForm.addEventListener('submit', function (ev) {
@@ -619,7 +621,7 @@
         clearErrors(walkForm, $('#cwError'));
         var bad = [];
         var existing = !!$('#cwCustomerId').value;
-        var req = existing ? ['cwService', 'cwDate', 'cwTime', 'cwHealth', 'cwInjuries', 'cwPreg'] : ['cwName', 'cwPhone', 'cwService', 'cwDate', 'cwTime', 'cwHealth', 'cwInjuries', 'cwPreg'];
+        var req = existing ? ['cwService', 'cwDate', 'cwTime', 'cwHealth', 'cwInjuries', 'cwPreg'] : ['cwFirst', 'cwLast', 'cwPhone', 'cwService', 'cwDate', 'cwTime', 'cwHealth', 'cwInjuries', 'cwPreg'];
         req.forEach(function (id) { var n = $('#' + id); if (!n.value.trim()) { n.classList.add('is-invalid'); bad.push(id); } });
         if (bad.length) {
             $('#cwError').textContent = 'Please complete the highlighted fields.';
@@ -632,7 +634,7 @@
         post(new FormData(walkForm)).then(function (res) {
             if (res.customer_id && !res.ok) {
                 // Guest was saved; keep them selected so a retry never creates a duplicate.
-                setExisting({ id: res.customer_id, name: $('#cwName').value.trim(), code: 'CUS-' + String(res.customer_id).padStart(4, '0'), phone: $('#cwPhone').value, email: $('#cwEmail').value });
+                setExisting({ id: res.customer_id, name: ($('#cwFirst').value + ' ' + $('#cwLast').value).trim(), first_name_shown: $('#cwFirst').value.trim(), last_name_shown: $('#cwLast').value.trim(), code: 'CUS-' + String(res.customer_id).padStart(4, '0'), phone: $('#cwPhone').value, email: $('#cwEmail').value });
                 refreshAll();
             }
             if (!res.ok) { showErrors(walkForm, $('#cwError'), res); return; }
@@ -734,7 +736,7 @@
         var cols = el('div', 'cm-p-cols cm-block');
         var left = el('div'); left.appendChild(el('p', 'cm-block-title', 'Personal details'));
         left.appendChild(kv([
-            ['Customer ID', c.code], ['Full name', c.name], ['Email', c.email], ['Contact number', c.phone],
+            ['Customer ID', c.code], ['First name', c.first_name_shown || '—'], ['Last name', c.last_name_shown || '—'], ['Email', c.email], ['Contact number', c.phone],
             ['Address', c.address], ['Date of birth', c.dob_label], ['Registered', c.registered]
         ], 'cm-kv cm-kv-1'));
         var right = el('div'); right.appendChild(el('p', 'cm-block-title', 'Customer statistics'));
