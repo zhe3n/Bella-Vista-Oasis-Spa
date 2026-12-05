@@ -400,6 +400,29 @@ require __DIR__ . '/includes/header.php';
                         </div>
                     </div>
 
+                    <div class="pay-voucher" id="voucherBox">
+                        <div class="field">
+                            <label for="sfVoucher">Apply Reward Voucher</label>
+                            <div class="pay-voucher-row">
+                                <input type="text" id="sfVoucher" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" placeholder="Enter or scan voucher code">
+                                <button type="button" class="btn btn-outline btn-sm" id="voucherApply">Apply</button>
+                            </div>
+                        </div>
+                        <input type="hidden" name="voucher_code" id="sfVoucherCode" value="">
+                        <p class="pay-voucher-err" id="voucherErr" role="alert" hidden></p>
+                        <div class="pay-voucher-ok" id="voucherOk" hidden>
+                            <div class="pay-voucher-info">
+                                <strong id="voucherName"></strong>
+                                <span id="voucherCodeShown"></span>
+                                <span id="voucherNote" class="pay-muted"></span>
+                            </div>
+                            <div class="pay-voucher-amt">
+                                <strong id="voucherAmt">₱0.00</strong>
+                                <button type="button" class="btn btn-outline btn-sm btn-danger-soft" id="voucherRemove">Remove</button>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="pay-due">
                         <span>Balance Due</span>
                         <strong id="fgDue">₱0.00</strong>

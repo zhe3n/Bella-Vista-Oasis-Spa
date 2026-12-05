@@ -60,6 +60,10 @@ $title = $rc['status'] === 'pending' ? 'SUITE CHARGE SLIP' : 'OFFICIAL RECEIPT';
     <hr>
     <p class="slip-line"><span>Gross Amount</span><span><?= e($money($rc['gross'])) ?></span></p>
     <?php if ($rc['discount'] > 0): ?><p class="slip-line"><span>Discount</span><span>-<?= e($money($rc['discount'])) ?></span></p><?php endif; ?>
+    <?php foreach ($rc['vouchers'] as $vc): ?>
+        <p class="slip-line"><span>Reward Voucher <?= e($vc['code']) ?></span><span>-<?= e($money((float)$vc['amount'])) ?></span></p>
+        <p class="slip-line"><span><?= e($vc['reward']) ?></span><span></span></p>
+    <?php endforeach; ?>
     <p class="slip-line"><span>Deposit</span><span><?= e($money($rc['deposit'])) ?></span></p>
     <p class="slip-line slip-strong"><span>Amount Paid</span><span><?= e($money($rc['paid'])) ?></span></p>
     <p class="slip-line"><span>Remaining Balance</span><span><?= e($money($rc['balance'])) ?></span></p>

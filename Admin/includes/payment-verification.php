@@ -185,6 +185,18 @@ function pv_online_rows(PDO $pdo, int $apptId, bool $lock = false): array
     return $st->fetchAll();
 }
 
+/** Voucher / manual discount charges on an appointment bill (appointment_charges, charge_type = 'discount'). */
+function pv_discount_total(PDO $pdo, int $apptId): float
+{
+    try {
+        $st = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) FROM appointment_charges WHERE appointment_id = ? AND charge_type = 'discount'");
+        $st->execute([$apptId]);
+        return round((float)$st->fetchColumn(), 2);
+    } catch (Throwable $e) {
+        return 0.0;
+    }
+}
+
 function pv_received(PDO $pdo, int $apptId): float
 {
     $st = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE appointment_id = ? AND payment_status IN ('paid', 'deposit')");
@@ -205,12 +217,15 @@ function pv_received(PDO $pdo, int $apptId): float
  */
 function pv_state(PDO $pdo, array $a): array
 {
-    $total    = round((float)$a['total_amount'], 2);
+    $discount = pv_discount_total($pdo, (int)$a['id']);
+    $total    = max(0.0, round((float)$a['total_amount'] - $discount, 2));
     $received = pv_received($pdo, (int)$a['id']);
     $rows     = pv_online_rows($pdo, (int)$a['id']);
     $last     = $rows ? end($rows) : null;
     $base     = [
         'received'      => $received,
+        'discount'      => $discount,
+        'net'           => $total,
         'balance'       => max(0.0, round($total - $received, 2)),
         'row'           => $last,
         'rows'          => $rows,
@@ -502,7 +517,7 @@ function pv_submit(PDO $pdo, int $customerId, int $apptId, array $in, ?array $fi
             $pdo->rollBack();
             return $fail('Downpayments are not available right now. Please choose Full Payment or contact the concierge.');
         }
-        $amt = pv_amounts((float)$a['total_amount'], $type, $pct, $s['balance']);
+        $amt = pv_amounts((float)$s['net'], $type, $pct, $s['balance']);
         if ($amt === null) {
             $pdo->rollBack();
             return $fail('That payment option is not available for this reservation.');
@@ -605,10 +620,10 @@ function pv_choose_cash(PDO $pdo, int $customerId, int $apptId): array
         }
         $now = date('Y-m-d H:i:s');
         $pdo->prepare("UPDATE appointments SET payment_choice = 'pay_at_spa', payment_choice_at = ? WHERE id = ?")->execute([$now, $apptId]);
-        pv_audit($pdo, null, $apptId, 'cash_pick', 0.0, 'Customer chose Pay at Spa (cash). Nothing paid yet; total due ' . pv_money((float)$a['total_amount']), null);
+        pv_audit($pdo, null, $apptId, 'cash_pick', 0.0, 'Customer chose Pay at Spa (cash). Nothing paid yet; total due ' . pv_money((float)$s['net']), null);
         $pdo->prepare('INSERT INTO notifications (admin_id, title, message, created_at) VALUES (NULL, ?, ?, ?)')->execute([
             'Pay at Spa selected',
-            $a['customer_name'] . ' will pay ' . pv_money((float)$a['total_amount']) . ' in cash at the spa for ' . pv_code($apptId) . '.',
+            $a['customer_name'] . ' will pay ' . pv_money((float)$s['net']) . ' in cash at the spa for ' . pv_code($apptId) . '.',
             $now,
         ]);
         $pdo->commit();
@@ -650,6 +665,8 @@ function pv_customer_overview(PDO $pdo, int $customerId): array
             'time'       => date('g:i A', strtotime((string)$a['start_time'])),
             'appt_status' => (string)$a['appointment_status'],
             'total'      => round((float)$a['total_amount'], 2),
+            'discount'   => $s['discount'],
+            'net'        => $s['net'],
             'extra_fee'  => round((float)$a['extra_person_fee'], 2),
             'received'   => $s['received'],
             'balance'    => $s['balance'],

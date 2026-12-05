@@ -71,6 +71,8 @@ function cl_reward_map(array $r, array $tierIds): array
         'from' => $r['valid_from'] ?: null, 'until' => $r['valid_until'] ?: null,
         'min_tier' => $r['minimum_tier_id'] === null ? null : (int)$r['minimum_tier_id'],
         'tiers' => $tierIds, 'status' => (string)$r['status'],
+        'disc_ok' => !array_key_exists('discount_value', $r) || strtolower((string)$r['reward_category']) !== 'discount'
+            || (in_array(strtolower((string)($r['discount_type'] ?? '')), ['fixed', 'percent'], true) && is_numeric($r['discount_value'] ?? null) && (float)$r['discount_value'] > 0),
     ];
 }
 
@@ -98,6 +100,7 @@ function cl_block(array $rw, ?array $member, int $balance, array $tiers, int $us
 {
     $today = date('Y-m-d');
     if ($rw['status'] !== 'active') return 'Reward is unavailable';
+    if (isset($rw['disc_ok']) && !$rw['disc_ok']) return 'Reward is unavailable';
     if ($rw['from'] && $rw['from'] > $today) return 'Not yet available';
     if ($rw['until'] && $rw['until'] < $today) return 'Reward has expired';
     if ($rw['quantity'] !== null && $rw['quantity'] <= 0) return 'Out of stock';
@@ -242,39 +245,30 @@ function cl_redeem(PDO $pdo, int $cid, int $rewardId, string $token): array
     return ['ok' => true, 'reference' => $ref, 'message' => $rw['name'] . ' redeemed. Voucher ' . $ref . '. Your remaining balance is ' . number_format($balance - $rw['points']) . ' points.'];
 }
 
-function cl_claim_cols(PDO $pdo): void
+/* Read-only schema check. The columns come from database/voucher-billing-migration.sql; nothing is altered here. */
+function cl_claim_cols(PDO $pdo): bool
 {
-    static $done = false;
-    if ($done) {
-        return;
+    static $ok = null;
+    if ($ok !== null) {
+        return $ok;
     }
-    $done = true;
+    $ok = false;
     try {
         $have = [];
         foreach ($pdo->query('SHOW COLUMNS FROM reward_redemptions')->fetchAll() as $c) {
             $have[(string)$c['Field']] = true;
         }
-        if (empty($have['claimed_at'])) {
-            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN claimed_at DATETIME NULL DEFAULT NULL');
-        }
-        if (empty($have['claimed_by'])) {
-            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN claimed_by INT NULL DEFAULT NULL');
-        }
-        if (empty($have['applied_appointment_id'])) {
-            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN applied_appointment_id INT NULL DEFAULT NULL');
-        }
-        if (empty($have['applied_amount'])) {
-            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN applied_amount DECIMAL(10,2) NULL DEFAULT NULL');
-        }
+        $ok = !empty($have['claimed_at']) && !empty($have['applied_appointment_id']) && !empty($have['applied_amount']);
     } catch (Throwable $e) {
-        error_log('[BVO voucher columns] ' . $e->getMessage());
+        error_log('[BVO voucher schema] ' . $e->getMessage());
     }
+    return $ok;
 }
 
 function cl_vouchers(PDO $pdo, int $cid): array
 {
-    cl_claim_cols($pdo);
-    $st = $pdo->prepare('SELECT d.id, d.redemption_reference, d.points_used, d.redemption_status, d.redeemed_at, d.claimed_at, d.applied_appointment_id, d.applied_amount, w.reward_name, w.reward_category, w.valid_until FROM reward_redemptions d JOIN rewards w ON w.id = d.reward_id WHERE d.customer_id = ? ORDER BY d.id DESC');
+    $claimCols = cl_claim_cols($pdo) ? 'd.claimed_at, d.applied_appointment_id, d.applied_amount' : 'NULL AS claimed_at, NULL AS applied_appointment_id, NULL AS applied_amount';
+    $st = $pdo->prepare('SELECT d.id, d.redemption_reference, d.points_used, d.redemption_status, d.redeemed_at, ' . $claimCols . ', w.reward_name, w.reward_category, w.valid_until FROM reward_redemptions d JOIN rewards w ON w.id = d.reward_id WHERE d.customer_id = ? ORDER BY d.id DESC');
     $st->execute([$cid]);
     $today = date('Y-m-d');
     $out = [];

@@ -95,7 +95,7 @@ require __DIR__ . '/includes/header.php';
             </div>
 
             <div class="pv-amounts">
-                <div class="pv-amt"><span>Appointment Amount</span><b><?= pv_money($i['total']) ?></b></div>
+                <div class="pv-amt"><span>Appointment Amount</span><b><?= pv_money($i['net']) ?></b><?php if ($i['discount'] > 0): ?><small>after <?= pv_money($i['discount']) ?> voucher discount</small><?php endif; ?></div>
                 <div class="pv-amt"><span>Submitted Amount</span><b><?= $i['submitted'] !== null ? pv_money($i['submitted']) : '&mdash;' ?></b><?php if ($i['submitted'] !== null && $i['method'] !== ''): ?><small>via <?= e($i['method']) ?></small><?php endif; ?></div>
                 <div class="pv-amt pv-amt-ok"><span>Approved Amount</span><b><?= pv_money($i['received']) ?></b></div>
                 <?php if ($i['state'] !== 'closed'): ?><div class="pv-amt pv-amt-due"><span>Remaining Balance</span><b><?= pv_money($i['balance']) ?></b></div><?php endif; ?>

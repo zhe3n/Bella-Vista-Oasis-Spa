@@ -33,35 +33,44 @@ function ml_ready(PDO $pdo): bool
     return true;
 }
 
+const ML_MIGRATION_MSG = 'Voucher billing is not set up yet. Import database/voucher-billing-migration.sql in phpMyAdmin (database bella_vista_oasis), then try again.';
+
 function ml_claim_cols(PDO $pdo): bool
 {
     static $ok = null;
     if ($ok !== null) {
         return $ok;
     }
+    $ok = false;
+    $need = [
+        'reward_redemptions'  => ['claimed_at', 'claimed_by', 'applied_appointment_id', 'applied_amount', 'fulfillment_note'],
+        'rewards'             => ['discount_type', 'discount_value'],
+        'appointment_charges' => ['redemption_id'],
+    ];
     try {
-        $have = [];
-        foreach ($pdo->query('SHOW COLUMNS FROM reward_redemptions')->fetchAll() as $c) {
-            $have[(string)$c['Field']] = true;
-        }
-        if (empty($have['claimed_at'])) {
-            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN claimed_at DATETIME NULL DEFAULT NULL');
-        }
-        if (empty($have['claimed_by'])) {
-            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN claimed_by INT NULL DEFAULT NULL');
-        }
-        if (empty($have['applied_appointment_id'])) {
-            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN applied_appointment_id INT NULL DEFAULT NULL');
-        }
-        if (empty($have['applied_amount'])) {
-            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN applied_amount DECIMAL(10,2) NULL DEFAULT NULL');
+        foreach ($need as $table => $cols) {
+            $have = [];
+            foreach ($pdo->query('SHOW COLUMNS FROM ' . $table)->fetchAll() as $c) {
+                $have[(string)$c['Field']] = true;
+            }
+            foreach ($cols as $c) {
+                if (empty($have[$c])) {
+                    error_log('[BVO voucher schema] missing ' . $table . '.' . $c . '; run database/voucher-billing-migration.sql');
+                    return $ok = false;
+                }
+            }
         }
         $ok = true;
     } catch (Throwable $e) {
-        error_log('[BVO voucher columns] ' . $e->getMessage());
+        error_log('[BVO voucher schema] ' . $e->getMessage());
         $ok = false;
     }
     return $ok;
+}
+
+function ml_claimed_col(PDO $pdo): string
+{
+    return ml_claim_cols($pdo) ? 'd.claimed_at' : 'NULL';
 }
 
 function ml_voucher_state(array $r): string
@@ -86,8 +95,8 @@ function ml_voucher_find(PDO $pdo, string $raw): ?array
         return null;
     }
     $st = $pdo->prepare(
-        'SELECT d.id, d.customer_id, d.points_used, d.redemption_reference, d.redemption_status, d.redeemed_at, d.claimed_at, d.claimed_by, d.applied_appointment_id, d.applied_amount,
-                w.reward_name, w.reward_category, w.valid_until, w.description AS reward_description, c.full_name, c.email, ad.full_name AS claimed_by_name
+        'SELECT d.id, d.customer_id, d.points_used, d.redemption_reference, d.redemption_status, d.redeemed_at, d.claimed_at, d.claimed_by, d.applied_appointment_id, d.applied_amount, d.fulfillment_note,
+                w.reward_name, w.reward_category, w.valid_until, w.discount_type, w.discount_value, c.full_name, c.email, ad.full_name AS claimed_by_name
            FROM reward_redemptions d
            JOIN rewards w ON w.id = d.reward_id
            JOIN customers c ON c.id = d.customer_id
@@ -99,8 +108,37 @@ function ml_voucher_find(PDO $pdo, string $raw): ?array
     return $r ?: null;
 }
 
+/** The configured discount rule of a reward row, or null when none is configured. Never read from free text. */
+function ml_discount_rule(array $r): ?array
+{
+    $type = strtolower((string)($r['discount_type'] ?? ''));
+    $val  = $r['discount_value'] ?? null;
+    if ($val === null || !is_numeric($val) || (float)$val <= 0) {
+        return null;
+    }
+    $val = round((float)$val, 2);
+    if ($type === 'percent') {
+        return $val <= 100 ? ['type' => 'percent', 'value' => $val] : null;
+    }
+    if ($type === 'fixed') {
+        return ['type' => 'fixed', 'value' => $val];
+    }
+    return null;
+}
+
+function ml_discount_label(?array $rule): string
+{
+    if (!$rule) {
+        return 'Not configured';
+    }
+    return $rule['type'] === 'percent'
+        ? rtrim(rtrim(number_format($rule['value'], 2), '0'), '.') . '% off the appointment amount'
+        : peso($rule['value']) . ' off';
+}
+
 function ml_voucher_view(array $r): array
 {
+    $rule = ml_discount_rule($r);
     return [
         'id' => (int)$r['id'],
         'code' => (string)$r['redemption_reference'],
@@ -115,45 +153,78 @@ function ml_voucher_view(array $r): array
         'claimed_at' => $r['claimed_at'] ? (string)$r['claimed_at'] : null,
         'claimed_by' => (string)($r['claimed_by_name'] ?? ''),
         'is_discount' => strtolower((string)$r['reward_category']) === 'discount',
-        'discount_default' => ml_voucher_amount((string)($r['reward_description'] ?? '')),
+        'discount_rule' => $rule,
+        'discount_label' => ml_discount_label($rule),
         'applied_appointment' => $r['applied_appointment_id'] ? appt_code((int)$r['applied_appointment_id']) : null,
         'applied_amount' => $r['applied_amount'] !== null ? (float)$r['applied_amount'] : null,
+        'fulfillment_note' => (string)($r['fulfillment_note'] ?? ''),
     ];
 }
 
-function ml_voucher_amount(string $desc): ?float
+/** Why an appointment bill cannot take a voucher discount, or null when it can. $f comes from bill_figures(). */
+function ml_voucher_eligibility(array $f): ?string
 {
-    if (preg_match('/(?:₱|PHP|P)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/iu', $desc, $m)) {
-        $v = (float)str_replace(',', '', $m[1]);
-        return $v > 0 ? round($v, 2) : null;
+    if (!in_array((string)$f['appointment_status'], ['confirmed', 'completed'], true)) {
+        return 'Only confirmed or completed appointments can receive a voucher discount.';
+    }
+    if (in_array((string)$f['payment_status'], ['paid', 'refunded'], true)) {
+        return 'That appointment is already settled.';
+    }
+    if ($f['balance'] <= 0.004) {
+        return 'That appointment has no outstanding balance to discount.';
     }
     return null;
 }
 
-function ml_voucher_appointments(PDO $pdo, int $customerId): array
+/** The discount that will really be applied: the reward rule, capped at the remaining balance. */
+function ml_voucher_quote(array $rule, array $f): array
+{
+    $full  = $rule['type'] === 'percent' ? round((float)$f['gross'] * $rule['value'] / 100, 2) : (float)$rule['value'];
+    $apply = round(min($full, (float)$f['balance']), 2);
+    return ['rule_amount' => $full, 'apply' => $apply, 'new_balance' => round((float)$f['balance'] - $apply, 2), 'capped' => $apply + 0.004 < $full];
+}
+
+function ml_voucher_appointments(PDO $pdo, int $customerId, ?array $rule): array
 {
     $out = [];
     try {
-        $st = $pdo->prepare(
-            "SELECT a.id, a.appointment_date, a.start_time, s.service_name
-               FROM appointments a LEFT JOIN services s ON s.id = a.service_id
-              WHERE a.customer_id = ? AND a.appointment_status NOT IN ('cancelled', 'no_show') AND a.payment_status NOT IN ('paid', 'refunded')
-              ORDER BY a.appointment_date DESC, a.start_time DESC LIMIT 25"
-        );
+        if ($rule !== null) {
+            $st = $pdo->prepare(
+                "SELECT a.id, a.appointment_date, a.start_time, s.service_name
+                   FROM appointments a LEFT JOIN services s ON s.id = a.service_id
+                  WHERE a.customer_id = ? AND a.appointment_status IN ('confirmed', 'completed') AND a.payment_status NOT IN ('paid', 'refunded')
+                  ORDER BY a.appointment_date DESC, a.start_time DESC LIMIT 25"
+            );
+        } else {
+            $st = $pdo->prepare(
+                "SELECT a.id, a.appointment_date, a.start_time, s.service_name
+                   FROM appointments a LEFT JOIN services s ON s.id = a.service_id
+                  WHERE a.customer_id = ? AND a.appointment_status NOT IN ('cancelled', 'no_show')
+                  ORDER BY a.appointment_date DESC, a.start_time DESC LIMIT 25"
+            );
+        }
         $st->execute([$customerId]);
         foreach ($st->fetchAll() as $a) {
-            $f = bill_figures($pdo, (int)$a['id']);
-            if (!$f || $f['balance'] <= 0) {
-                continue;
-            }
-            $out[] = [
+            $row = [
                 'id' => (int)$a['id'],
                 'code' => appt_code((int)$a['id']),
                 'date' => (string)$a['appointment_date'],
                 'time' => substr((string)$a['start_time'], 0, 5),
                 'service' => (string)($a['service_name'] ?? ''),
-                'balance' => $f['balance'],
             ];
+            if ($rule !== null) {
+                $f = bill_figures($pdo, (int)$a['id']);
+                if (!$f || ml_voucher_eligibility($f) !== null) {
+                    continue;
+                }
+                $q = ml_voucher_quote($rule, $f);
+                $row += [
+                    'total' => $f['total'], 'addons' => $f['addons'], 'discounts' => $f['disc'], 'received' => $f['received'],
+                    'balance' => $f['balance'], 'apply' => $q['apply'], 'rule_amount' => $q['rule_amount'],
+                    'new_balance' => $q['new_balance'], 'capped' => $q['capped'],
+                ];
+            }
+            $out[] = $row;
         }
     } catch (Throwable $e) {
         error_log('[BVO voucher appointments] ' . $e->getMessage());
@@ -180,85 +251,154 @@ function ml_voucher_block(array $v): ?string
 function ml_voucher_lookup(PDO $pdo, string $code): array
 {
     if (!ml_claim_cols($pdo)) {
-        return ml_fail('Voucher claiming is not available right now.');
+        return ml_fail(ML_MIGRATION_MSG);
     }
     $r = ml_voucher_find($pdo, $code);
     if (!$r) {
         return ml_fail('Voucher code not found. Check the code and try again.');
     }
     $v = ml_voucher_view($r);
-    $appts = ($v['state'] === 'ready' && $v['is_discount'] && bill_ready($pdo)) ? ml_voucher_appointments($pdo, (int)$r['customer_id']) : [];
-    return ['ok' => true, 'voucher' => $v, 'claimable' => $v['state'] === 'ready', 'note' => ml_voucher_block($v), 'appointments' => $appts];
+    $appts = [];
+    $claimable = $v['state'] === 'ready';
+    $note = ml_voucher_block($v);
+    if ($claimable && $v['is_discount']) {
+        if (!bill_ready($pdo)) {
+            $claimable = false;
+            $note = 'Billing tables are not ready, so the discount cannot be applied.';
+        } elseif ($v['discount_rule'] === null) {
+            $claimable = false;
+            $note = 'This reward has no configured discount value. Set it under Manage Rewards before the voucher can be applied.';
+        } else {
+            $appts = ml_voucher_appointments($pdo, (int)$r['customer_id'], $v['discount_rule']);
+            if (!$appts) {
+                $claimable = false;
+                $note = 'This guest has no eligible appointment (confirmed or completed, not settled, with a balance). The voucher stays unclaimed.';
+            }
+        }
+    } elseif ($claimable) {
+        $appts = ml_voucher_appointments($pdo, (int)$r['customer_id'], null);
+    }
+    return ['ok' => true, 'voucher' => $v, 'claimable' => $claimable, 'note' => $note, 'appointments' => $appts];
 }
 
-function ml_voucher_claim(PDO $pdo, string $code, int $admin, int $apptId = 0, float $amount = 0.0): array
+/**
+ * Claims a voucher. A Discount voucher is applied to one appointment bill in the same transaction:
+ * the amount comes only from the reward's configured rule, capped at the remaining balance. Any other
+ * category is marked fulfilled with who/when, an optional appointment reference and an optional note.
+ * Points are never touched here; they were deducted when the reward was redeemed.
+ */
+function ml_voucher_claim(PDO $pdo, string $code, int $admin, int $apptId = 0, string $note = ''): array
 {
     if (!ml_claim_cols($pdo)) {
-        return ml_fail('Voucher claiming is not available right now.');
+        return ml_fail(ML_MIGRATION_MSG);
     }
-    $r = ml_voucher_find($pdo, $code);
-    if (!$r) {
+    $code = strtoupper(trim($code));
+    if (!preg_match('/^[A-Z0-9-]{6,30}$/', $code)) {
         return ml_fail('Voucher code not found. Check the code and try again.');
     }
-    $v = ml_voucher_view($r);
-    $block = ml_voucher_block($v);
-    if ($block !== null) {
-        return ml_fail($block, ['voucher' => $v]);
-    }
-    $amount = round($amount, 2);
-    if ($apptId > 0) {
-        if (!$v['is_discount']) {
-            return ml_fail('Only discount vouchers can be applied to a bill.', ['voucher' => $v]);
-        }
-        if (!bill_ready($pdo)) {
-            return ml_fail('Billing tables are not ready, so the discount cannot be applied.', ['voucher' => $v]);
-        }
-        if ($amount <= 0) {
-            return ml_fail('Enter the discount amount to apply.', ['voucher' => $v]);
-        }
-    }
-    $pdo->beginTransaction();
+    $note = mb_substr(trim($note), 0, 255);
+    $result = null;
     try {
-        $up = $pdo->prepare("UPDATE reward_redemptions SET claimed_at = ?, claimed_by = ? WHERE id = ? AND claimed_at IS NULL AND redemption_status = 'completed'");
-        $up->execute([date('Y-m-d H:i:s'), $admin, (int)$r['id']]);
-        if ($up->rowCount() !== 1) {
+        $pdo->beginTransaction();
+        $lk = $pdo->prepare('SELECT id FROM reward_redemptions WHERE redemption_reference = ? FOR UPDATE');
+        $lk->execute([$code]);
+        if (!$lk->fetchColumn()) {
             $pdo->rollBack();
-            return ml_fail('This voucher was just claimed or changed. Look it up again.');
+            return ml_fail('Voucher code not found. Check the code and try again.');
         }
-        $applied = null;
-        if ($apptId > 0) {
+        $r = ml_voucher_find($pdo, $code);
+        if (!$r) {
+            $pdo->rollBack();
+            return ml_fail('Voucher code not found. Check the code and try again.');
+        }
+        $v = ml_voucher_view($r);
+        $block = ml_voucher_block($v);
+        if ($block !== null) {
+            $pdo->rollBack();
+            return ml_fail($block, ['voucher' => $v]);
+        }
+        $applyAppt = null;
+        $applyAmt = null;
+        if ($v['is_discount']) {
+            if ($apptId < 1) {
+                $pdo->rollBack();
+                return ml_fail('Select the appointment this discount applies to.', ['voucher' => $v]);
+            }
+            if (!bill_ready($pdo)) {
+                $pdo->rollBack();
+                return ml_fail('Billing tables are not ready, so the discount cannot be applied.', ['voucher' => $v]);
+            }
+            $rule = ml_discount_rule($r);
+            if ($rule === null) {
+                $pdo->rollBack();
+                return ml_fail('This reward has no configured discount value, so the voucher cannot be applied.', ['voucher' => $v]);
+            }
             $f = bill_figures($pdo, $apptId, true);
             if (!$f || (int)$f['customer_id'] !== (int)$r['customer_id']) {
                 $pdo->rollBack();
-                return ml_fail('That appointment does not belong to this guest.', ['voucher' => $v]);
+                return ml_fail('That appointment does not belong to the voucher owner.', ['voucher' => $v]);
             }
-            if ($f['balance'] <= 0) {
+            $why = ml_voucher_eligibility($f);
+            if ($why !== null) {
                 $pdo->rollBack();
-                return ml_fail('That appointment has no balance left to discount.', ['voucher' => $v]);
+                return ml_fail($why, ['voucher' => $v]);
             }
-            if ($amount > $f['balance'] + 0.004) {
+            $q = ml_voucher_quote($rule, $f);
+            if ($q['apply'] <= 0) {
                 $pdo->rollBack();
-                return ml_fail('The discount cannot be more than the balance of ' . peso($f['balance']) . '.', ['voucher' => $v]);
+                return ml_fail('There is no balance left to discount.', ['voucher' => $v]);
             }
-            $pdo->prepare("INSERT INTO appointment_charges (appointment_id, charge_type, label, amount, added_by) VALUES (?, 'discount', ?, ?, ?)")
-                ->execute([$apptId, 'Voucher · ' . $v['code'] . ' · ' . $v['reward'], $amount, $admin]);
-            $pdo->prepare('UPDATE reward_redemptions SET applied_appointment_id = ?, applied_amount = ? WHERE id = ?')->execute([$apptId, $amount, (int)$r['id']]);
-            bill_sync_status($pdo, $apptId, (string)$f['payment_status']);
-            $applied = appt_code($apptId);
+            $dup = $pdo->prepare("SELECT COUNT(*) FROM appointment_charges WHERE redemption_id = ? AND charge_type = 'discount'");
+            $dup->execute([(int)$r['id']]);
+            if ((int)$dup->fetchColumn() > 0) {
+                $pdo->rollBack();
+                return ml_fail('This voucher already has a discount charge on a bill.', ['voucher' => $v]);
+            }
+            $pdo->prepare("INSERT INTO appointment_charges (appointment_id, charge_type, label, amount, added_by, redemption_id) VALUES (?, 'discount', ?, ?, ?, ?)")
+                ->execute([$apptId, mb_substr('Voucher · ' . $v['code'] . ' · ' . $v['reward'], 0, 120), $q['apply'], $admin, (int)$r['id']]);
+            $applyAppt = $apptId;
+            $applyAmt = $q['apply'];
+            $after = bill_figures($pdo, $apptId);
+            $result = [
+                'appointment' => appt_code($apptId),
+                'amount' => $q['apply'],
+                'balance_before' => (float)$f['balance'],
+                'balance_after' => $after ? (float)$after['balance'] : $q['new_balance'],
+                'capped' => $q['capped'],
+                'rule_amount' => $q['rule_amount'],
+            ];
+        } elseif ($apptId > 0) {
+            $ap = $pdo->prepare("SELECT id FROM appointments WHERE id = ? AND customer_id = ? AND appointment_status NOT IN ('cancelled', 'no_show')");
+            $ap->execute([$apptId, (int)$r['customer_id']]);
+            if (!$ap->fetchColumn()) {
+                $pdo->rollBack();
+                return ml_fail('That appointment does not belong to the voucher owner or is no longer active.', ['voucher' => $v]);
+            }
+            $applyAppt = $apptId;
+        }
+        $up = $pdo->prepare("UPDATE reward_redemptions SET claimed_at = ?, claimed_by = ?, applied_appointment_id = ?, applied_amount = ?, fulfillment_note = ? WHERE id = ? AND claimed_at IS NULL AND redemption_status = 'completed'");
+        $up->execute([date('Y-m-d H:i:s'), $admin, $applyAppt, $applyAmt, $note !== '' ? $note : null, (int)$r['id']]);
+        if ($up->rowCount() !== 1) {
+            $pdo->rollBack();
+            return ml_fail('This voucher was just claimed or changed. Look it up again.');
         }
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        throw $e;
+        if ($e instanceof PDOException && (string)$e->getCode() === '23000') {
+            return ml_fail('This voucher has already been applied to a bill.');
+        }
+        error_log('[BVO voucher claim] ' . get_class($e) . ': ' . $e->getMessage());
+        return ml_fail('Unable to apply this voucher right now. Nothing was changed.');
     }
     $fresh = ml_voucher_find($pdo, $code);
     $msg = $v['reward'] . ' claimed for ' . $v['customer'] . '.';
-    if ($applied !== null) {
-        $msg .= ' ' . peso($amount) . ' discount applied to ' . $applied . '.';
+    if ($result !== null) {
+        $msg = peso($result['amount']) . ' voucher discount applied to ' . $result['appointment'] . '. Outstanding balance ' . peso($result['balance_before']) . ' to ' . peso($result['balance_after']) . '.';
     }
-    return ['ok' => true, 'voucher' => $fresh ? ml_voucher_view($fresh) : $v, 'message' => $msg];
+    return ['ok' => true, 'voucher' => $fresh ? ml_voucher_view($fresh) : $v, 'message' => $msg, 'result' => $result];
 }
 
 function ml_settings(PDO $pdo): array
@@ -472,6 +612,9 @@ function ml_reward_row(PDO $pdo, array $r, array $tierSet): array
         'min_tier'  => $r['minimum_tier_id'] === null ? null : (int)$r['minimum_tier_id'],
         'tiers'     => $tiers,
         'status'    => (string)$r['status'],
+        'discount_type'  => array_key_exists('discount_value', $r) ? ((string)($r['discount_type'] ?? '') ?: null) : null,
+        'discount_value' => array_key_exists('discount_value', $r) && $r['discount_value'] !== null ? (float)$r['discount_value'] : null,
+        'disc_configured' => !array_key_exists('discount_value', $r) || strtolower((string)$r['reward_category']) !== 'discount' || ml_discount_rule($r) !== null,
     ];
 }
 
@@ -493,6 +636,9 @@ function ml_reward_block(array $rw, ?array $member, array $tiers, int $usedByMem
     $today = $today ?? date('Y-m-d');
     if ($rw['status'] !== 'active') {
         return 'Reward is inactive';
+    }
+    if (isset($rw['disc_configured']) && !$rw['disc_configured']) {
+        return 'Discount value is not configured for this reward';
     }
     if ($rw['from'] && $rw['from'] > $today) {
         return 'Not yet available';
@@ -709,7 +855,7 @@ function ml_tx_detail(PDO $pdo, int $id): array
             $d['reference'] = ['label' => 'Payment', 'text' => 'Appointment ' . appt_code((int)$x['appointment_id']) . ' · ' . peso($x['amount']) . ' · ' . (string)$x['payment_method']];
         }
     } elseif ($r['reference_type'] === 'redemption' && $r['reference_id']) {
-        $q = $pdo->prepare("SELECT d.redemption_reference, CASE WHEN d.claimed_at IS NOT NULL THEN 'claimed' ELSE d.redemption_status END AS redemption_status, w.reward_name FROM reward_redemptions d JOIN rewards w ON w.id = d.reward_id WHERE d.id = ?");
+        $q = $pdo->prepare("SELECT d.redemption_reference, CASE WHEN " . ml_claimed_col($pdo) . " IS NOT NULL THEN 'claimed' ELSE d.redemption_status END AS redemption_status, w.reward_name FROM reward_redemptions d JOIN rewards w ON w.id = d.reward_id WHERE d.id = ?");
         $q->execute([(int)$r['reference_id']]);
         if ($x = $q->fetch()) {
             $d['reference'] = ['label' => 'Redemption', 'text' => $x['redemption_reference'] . ' · ' . $x['reward_name'] . ' · ' . $x['redemption_status']];
@@ -759,7 +905,7 @@ function ml_member_detail(PDO $pdo, int $cid): array
     $led = $pdo->prepare("SELECT l.*, ? AS full_name, NULL AS tier_name FROM loyalty_transactions l WHERE l.customer_id = ? ORDER BY l.created_at DESC, l.id DESC LIMIT 100");
     $led->execute([$c['full_name'], $cid]);
     $ledger = array_map('ml_tx_map', $led->fetchAll());
-    $rd = $pdo->prepare("SELECT d.redemption_reference, d.points_used, CASE WHEN d.claimed_at IS NOT NULL THEN 'claimed' ELSE d.redemption_status END AS redemption_status, d.redeemed_at, w.reward_name FROM reward_redemptions d JOIN rewards w ON w.id = d.reward_id WHERE d.customer_id = ? ORDER BY d.id DESC LIMIT 50");
+    $rd = $pdo->prepare("SELECT d.redemption_reference, d.points_used, CASE WHEN " . ml_claimed_col($pdo) . " IS NOT NULL THEN 'claimed' ELSE d.redemption_status END AS redemption_status, d.redeemed_at, w.reward_name FROM reward_redemptions d JOIN rewards w ON w.id = d.reward_id WHERE d.customer_id = ? ORDER BY d.id DESC LIMIT 50");
     $rd->execute([$cid]);
     $hs = $pdo->prepare("SELECT h.*, a.full_name AS admin_name FROM membership_history h LEFT JOIN administrators a ON a.id = h.changed_by WHERE h.customer_id = ? ORDER BY h.id DESC LIMIT 50");
     $hs->execute([$cid]);
@@ -1168,6 +1314,28 @@ function ml_save_reward(PDO $pdo, array $in, array $files, ?int $id, ?callable $
     if (!in_array($status, ['active', 'inactive'], true)) {
         return ml_fail('Invalid status.');
     }
+    $discType = null;
+    $discVal  = null;
+    if (strtolower($cat) === 'discount') {
+        $discType = strtolower(trim((string)($in['discount_type'] ?? '')));
+        $rawVal   = trim((string)($in['discount_value'] ?? ''));
+        if (!in_array($discType, ['fixed', 'percent'], true)) {
+            return ml_fail('Choose a discount type for this Discount reward.');
+        }
+        if ($rawVal === '' || !is_numeric($rawVal) || (float)$rawVal <= 0) {
+            return ml_fail('Enter a discount value greater than zero.');
+        }
+        $discVal = round((float)$rawVal, 2);
+        if ($discType === 'percent' && $discVal > 100) {
+            return ml_fail('A percentage discount cannot be more than 100.');
+        }
+        if ($discType === 'fixed' && $discVal > 1000000) {
+            return ml_fail('Discount value is too large.');
+        }
+        if (!ml_claim_cols($pdo)) {
+            return ml_fail(ML_MIGRATION_MSG);
+        }
+    }
     $old = null;
     if ($id !== null) {
         $ex = $pdo->prepare('SELECT reward_image FROM rewards WHERE id = ?');
@@ -1201,6 +1369,9 @@ function ml_save_reward(PDO $pdo, array $in, array $files, ?int $id, ?callable $
             $pdo->prepare('UPDATE rewards SET reward_name = ?, description = ?, reward_image = ?, reward_category = ?, required_points = ?, available_quantity = ?, maximum_per_member = ?, valid_from = ?, valid_until = ?, minimum_tier_id = ?, status = ? WHERE id = ?')
                 ->execute([$name, $desc, $image, $cat, $pts, $qty, $max, $from, $to, $minTier, $status, $id]);
             $msg = $name . ' reward updated.';
+        }
+        if (ml_claim_cols($pdo)) {
+            $pdo->prepare('UPDATE rewards SET discount_type = ?, discount_value = ? WHERE id = ?')->execute([$discType, $discVal, $id]);
         }
         $pdo->prepare('DELETE FROM reward_tiers WHERE reward_id = ?')->execute([$id]);
         $ins = $pdo->prepare('INSERT INTO reward_tiers (reward_id, tier_id) VALUES (?, ?)');
@@ -1470,7 +1641,7 @@ function ml_reverse(PDO $pdo, int $txId, string $reason, int $admin): array
             return ml_fail('Only completed transactions can be reversed.');
         }
         if ($tx['transaction_type'] === 'redeemed' && $tx['reference_type'] === 'redemption') {
-            $cl = $pdo->prepare('SELECT claimed_at FROM reward_redemptions WHERE id = ?');
+            $cl = $pdo->prepare('SELECT ' . (ml_claim_cols($pdo) ? 'claimed_at' : 'NULL') . ' FROM reward_redemptions WHERE id = ?');
             $cl->execute([(int)$tx['reference_id']]);
             if ($cl->fetchColumn()) {
                 $pdo->rollBack();
@@ -1503,4 +1674,4 @@ function ml_reverse(PDO $pdo, int $txId, string $reason, int $admin): array
         throw $e;
     }
     return ['ok' => true, 'message' => 'Transaction reversed.'];
-}   
+}

@@ -19,7 +19,8 @@ if (!$a) {
 
 $s        = pv_state($pdo, $a);
 $row      = $s['row'];
-$total    = round((float)$a['total_amount'], 2);
+$total    = (float)$s['net'];
+$voucherDisc = (float)$s['discount'];
 $extra    = round((float)$a['extra_person_fee'], 2);
 $pct      = pv_deposit_percent($pdo);
 $down     = pv_amounts($total, 'downpayment', $pct);
@@ -246,6 +247,8 @@ require __DIR__ . '/includes/header.php';
             <aside class="bk-card bk-summary">
                 <p class="bk-label-sm">Payment Summary</p>
                 <dl class="bk-dl">
+                    <?php if ($voucherDisc > 0): ?><div><dt>Appointment amount</dt><dd><?= pv_money($total + $voucherDisc) ?></dd></div>
+                    <div><dt>Voucher discount</dt><dd>&minus;<?= pv_money($voucherDisc) ?></dd></div><?php endif; ?>
                     <div><dt>Total appointment amount</dt><dd><?= pv_money($total) ?></dd></div>
                     <?php if ($extra > 0): ?><div><dt>Includes extra guest charge</dt><dd><?= pv_money($extra) ?></dd></div><?php endif; ?>
                     <?php if ($s['received'] > 0): ?><div><dt>Already paid</dt><dd><?= pv_money($s['received']) ?></dd></div><?php endif; ?>

@@ -582,6 +582,8 @@
             $('#rewardKicker').textContent = 'Update Reward';
             $('#rw_name').value = r.name;
             $('#rw_cat').value = r.category;
+            $('#rw_dtype').value = r.discount_type || 'fixed';
+            $('#rw_dval').value = r.discount_value === null || r.discount_value === undefined ? '' : r.discount_value;
             $('#rw_desc').value = r.description;
             $('#rw_points').value = r.points;
             $('#rw_qty').value = r.quantity === null ? '' : r.quantity;
@@ -603,9 +605,17 @@
             $('#rwSave span').textContent = 'Save Reward';
             $('#rwAnother').hidden = false;
         }
+        rwDiscToggle();
         openModal($('#rewardModal'));
         $('#rw_name').focus();
     }
+    function rwDiscToggle() {
+        var on = $('#rw_cat').value === 'Discount';
+        $('#rwDiscTypeRow').hidden = !on;
+        $('#rwDiscValRow').hidden = !on;
+        $('#rw_dval').required = on;
+    }
+    $('#rw_cat').addEventListener('change', rwDiscToggle);
     $('#btnCreateReward').addEventListener('click', function () { openReward(null); });
     $('#rwListNew').addEventListener('click', function () { openReward(null); });
     $('#btnRewards').addEventListener('click', function () { renderRewardList(); openModal($('#rewardsModal')); });
@@ -782,68 +792,104 @@
 
     var claimForm = $('#claimForm');
     var claimVerified = '';
+    var claimState = { v: null, claimable: false, appts: [] };
     function claimReset() {
         claimForm.reset();
         claimVerified = '';
+        claimState = { v: null, claimable: false, appts: [] };
         showError('#claimError', '');
         var info = $('#claimInfo');
         info.textContent = '';
         info.hidden = true;
         $('#claimSave').disabled = true;
         $('#claimApply').hidden = true;
+        $('#claimQuote').hidden = true;
+        $('#claimQuote').textContent = '';
         $('#cl_appt').textContent = '';
-        $('#cl_amt').value = '';
+        $('#cl_note').value = '';
         $('#claimNote').textContent = 'Enter the code the guest shows, then verify it. A voucher can be claimed only once.';
+    }
+    function claimQuoteRows(a, rule) {
+        var q = $('#claimQuote');
+        q.textContent = '';
+        function row(k, val, strong) { var w = el('div'); w.appendChild(el('dt', null, k)); var dd = el('dd'); dd.textContent = val; if (strong) { dd.style.fontWeight = '700'; } w.appendChild(dd); q.appendChild(w); }
+        if (!a) { q.hidden = true; return; }
+        row('Original total', peso(a.total));
+        row('Existing charges (add-ons)', peso(a.addons));
+        row('Existing discounts', '− ' + peso(a.discounts));
+        row('Payments received', peso(a.received));
+        row('Outstanding balance', peso(a.balance), true);
+        row('Voucher value', rule ? rule.label : '');
+        row('Discount to apply', '− ' + peso(a.apply), true);
+        row('New outstanding balance', peso(a.new_balance), true);
+        if (a.capped) { row('Note', 'The voucher is worth more than the balance, so only ' + peso(a.apply) + ' is applied. The unused ' + peso(a.rule_amount - a.apply) + ' is not carried over.'); }
+        q.hidden = false;
+    }
+    function claimSyncSave() {
+        var v = claimState.v;
+        var ok = !!(v && claimState.claimable && claimVerified);
+        if (ok && v.is_discount && !$('#cl_appt').value) { ok = false; }
+        $('#claimSave').disabled = !ok;
     }
     function claimApplyUi(v, claimable, appts) {
         var box = $('#claimApply');
         var sel = $('#cl_appt');
         sel.textContent = '';
-        $('#cl_amt').value = '';
-        if (!claimable || !v.is_discount) { box.hidden = true; return; }
-        var none = el('option', null, 'Claim only (do not apply to a bill)');
-        none.value = '';
-        sel.appendChild(none);
+        $('#claimQuote').hidden = true;
+        $('#cl_note').value = '';
+        if (!claimable) { box.hidden = true; return; }
+        var byId = {};
+        (appts || []).forEach(function (a) { byId[String(a.id)] = a; });
+        if (v.is_discount) {
+            $('#cl_appt_label').textContent = 'Apply discount to appointment';
+            $('#claimNoteRow').hidden = true;
+            var ph = el('option', null, 'Select an eligible appointment…');
+            ph.value = '';
+            sel.appendChild(ph);
+        } else {
+            $('#cl_appt_label').textContent = 'Link to an appointment (optional)';
+            $('#claimNoteRow').hidden = false;
+            var none = el('option', null, 'No appointment');
+            none.value = '';
+            sel.appendChild(none);
+        }
         (appts || []).forEach(function (a) {
-            var o = el('option', null, a.code + ' · ' + dateLabel(a.date) + ' ' + a.time + ' · ' + (a.service || 'Appointment') + ' · balance ' + peso(a.balance));
+            var t = a.code + ' · ' + dateLabel(a.date) + ' ' + a.time + ' · ' + (a.service || 'Appointment');
+            if (v.is_discount) { t += ' · balance ' + peso(a.balance); }
+            var o = el('option', null, t);
             o.value = String(a.id);
-            o.setAttribute('data-balance', String(a.balance));
             sel.appendChild(o);
         });
         box.hidden = false;
-        $('#claimAmtRow').hidden = true;
         sel.onchange = function () {
-            var opt = sel.options[sel.selectedIndex];
-            var on = !!sel.value;
-            $('#claimAmtRow').hidden = !on;
-            if (on) {
-                var bal = parseFloat(opt.getAttribute('data-balance')) || 0;
-                var amt = v.discount_default ? Math.min(v.discount_default, bal) : bal;
-                $('#cl_amt').value = String(amt);
-                $('#cl_amt').max = String(bal);
-            } else {
-                $('#cl_amt').value = '';
-            }
+            if (v.is_discount) { claimQuoteRows(byId[sel.value] || null, { label: v.discount_label }); }
+            claimSyncSave();
         };
     }
-    function claimShow(v, claimable, note, appts) {
+    function claimShow(v, claimable, note, appts, extraRows) {
         var info = $('#claimInfo');
         info.textContent = '';
         function row(k, val) { var w = el('div'); w.appendChild(el('dt', null, k)); var dd = el('dd'); if (val instanceof Node) { dd.appendChild(val); } else { dd.textContent = val; } w.appendChild(dd); info.appendChild(w); }
         row('Voucher', v.code);
         row('Guest', v.customer + (v.email ? ' · ' + v.email : ''));
         row('Reward', v.reward + ' · ' + v.category);
+        if (v.is_discount) { row('Discount value', v.discount_label); }
         row('Points used', num(v.points));
         row('Redeemed', dateTimeLabel(v.redeemed_at));
         row('Valid until', v.valid_until ? dateLabel(v.valid_until) : 'No expiry');
         row('Status', statusBadge(v.state === 'ready' ? 'active' : v.state));
         if (v.claimed_at) { row('Claimed', dateTimeLabel(v.claimed_at) + (v.claimed_by ? ' · ' + v.claimed_by : '')); }
-        if (v.applied_appointment) { row('Applied to', v.applied_appointment + ' · ' + peso(v.applied_amount) + ' off'); }
+        if (v.applied_appointment) { row('Applied to', v.applied_appointment + (v.applied_amount !== null ? ' · ' + peso(v.applied_amount) + ' off' : '')); }
+        if (v.fulfillment_note) { row('Fulfillment note', v.fulfillment_note); }
+        (extraRows || []).forEach(function (x) { row(x[0], x[1]); });
+        claimState = { v: v, claimable: !!claimable, appts: appts || [] };
         claimApplyUi(v, claimable, appts);
         info.hidden = false;
         claimVerified = claimable ? v.code : '';
-        $('#claimSave').disabled = !claimable;
-        $('#claimNote').textContent = claimable ? 'Check the guest and reward above, then mark the voucher as claimed. This cannot be undone.' + (v.is_discount ? ' To use the discount now, pick the appointment first.' : '') : (note || 'This voucher cannot be claimed.');
+        claimSyncSave();
+        $('#claimNote').textContent = claimable
+            ? (v.is_discount ? 'Choose the guest\'s appointment. The discount is taken from the reward setting and cannot be changed here. This cannot be undone.' : 'Check the guest and reward above, then mark the reward as fulfilled. This cannot be undone.')
+            : (note || 'This voucher cannot be claimed.');
     }
     function claimLookup() {
         showError('#claimError', '');
@@ -886,7 +932,7 @@
         var b = $('#claimSave');
         busy(b, true, 'Claiming…');
         var extra = { code: claimVerified };
-        if (!$('#cl_appt').value) { extra.appointment_id = ''; extra.discount_amount = ''; }
+        if (!$('#cl_appt').value) { extra.appointment_id = ''; }
         postForm(claimForm, extra).then(function (r) {
             busy(b, false);
             if (!r.ok) {
@@ -895,7 +941,11 @@
                 else { b.disabled = true; }
                 return;
             }
-            closeModal($('#claimModal'));
+            var extraRows = r.result ? [['Outstanding balance before', peso(r.result.balance_before)], ['Discount applied', '− ' + peso(r.result.amount)], ['New outstanding balance', peso(r.result.balance_after)]] : [];
+            claimShow(r.voucher, false, r.message, [], extraRows);
+            $('#claimApply').hidden = true;
+            $('#claimQuote').hidden = true;
+            $('#claimSave').disabled = true;
             toast(r.message || 'Voucher claimed.');
             refreshAll();
         }).catch(function () { busy(b, false); showError('#claimError', 'Network error. Please try again.'); });

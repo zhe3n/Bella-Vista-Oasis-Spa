@@ -180,6 +180,8 @@ require __DIR__ . '/includes/header.php';
                     <div class="field"><label for="rw_cat">Reward Category</label>
                         <select id="rw_cat" name="reward_category"><option>Add-on</option><option>Discount</option><option>Upgrade</option><option>Experience</option><option>Product</option></select></div>
                     <div class="field field-full"><label for="rw_desc">Reward Description</label><input type="text" id="rw_desc" name="description" maxlength="255"></div>
+                    <div class="field" id="rwDiscTypeRow" hidden><label for="rw_dtype">Discount Type</label><select id="rw_dtype" name="discount_type"><option value="fixed">Fixed amount (₱)</option><option value="percent">Percentage (%)</option></select></div>
+                    <div class="field" id="rwDiscValRow" hidden><label for="rw_dval">Discount Value</label><input type="number" id="rw_dval" name="discount_value" min="0.01" step="0.01"><span class="cell-sub">The only amount Admin can apply from a voucher of this reward.</span></div>
                     <div class="field field-full">
                         <label for="rw_image">Reward Image</label>
                         <div class="tf-photo">
@@ -377,9 +379,10 @@ require __DIR__ . '/includes/header.php';
             </div>
             <dl class="ins-grid" id="claimInfo" hidden></dl>
             <div class="form-grid" id="claimApply" hidden>
-                <div class="field field-full"><label for="cl_appt">Apply discount to appointment</label><select id="cl_appt" name="appointment_id"></select></div>
-                <div class="field field-full" id="claimAmtRow"><label for="cl_amt">Discount Amount (₱)</label><input type="number" id="cl_amt" name="discount_amount" min="0" step="0.01"></div>
+                <div class="field field-full"><label for="cl_appt" id="cl_appt_label">Apply discount to appointment</label><select id="cl_appt" name="appointment_id"></select></div>
+                <div class="field field-full" id="claimNoteRow" hidden><label for="cl_note">Fulfillment note (optional)</label><input type="text" id="cl_note" name="fulfillment_note" maxlength="255" autocomplete="off"></div>
             </div>
+            <dl class="ins-grid" id="claimQuote" hidden></dl>
             <p class="cell-sub" id="claimNote">Enter the code the guest shows, then verify it. A voucher can be claimed only once.</p>
             <footer class="modal-foot">
                 <button type="button" class="btn btn-outline" id="claimVerify"><span>Verify Code</span></button>

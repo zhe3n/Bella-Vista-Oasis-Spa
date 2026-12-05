@@ -496,7 +496,7 @@ function bill_sync_status(PDO $pdo, int $id, string $emptyStatus): void
         return;
     }
     $valid = $f['valid_rows'];
-    if ($valid <= 0) {
+    if ($valid <= 0 && $f['net'] > 0.004) {
         $ps = $emptyStatus;
     } elseif ($valid + 0.004 >= $f['net']) {
         $ps = 'paid';
@@ -546,13 +546,19 @@ function bill_settle(PDO $pdo, int $adminId, array $in): array
     if (!in_array($method, BILL_CHANNELS, true)) {
         return $fail('Select a settlement method.');
     }
+    $voucherCode = mb_substr(trim((string)($in['voucher_code'] ?? '')), 0, 80);
+    $proofErr    = null;
     if (!$quick && in_array($method, BILL_DIGITAL, true)) {
         if (mb_strlen($ref) < 4) {
-            return $fail('Enter the ' . ($method === 'Card' ? 'terminal approval code' : 'payment reference number') . ' shown on the actual transaction.');
+            $proofErr = 'Enter the ' . ($method === 'Card' ? 'terminal approval code' : 'payment reference number') . ' shown on the actual transaction.';
+        } elseif ((string)($in['confirmed'] ?? '') !== '1') {
+            $proofErr = 'Confirm that the payment was actually received before recording it.';
         }
-        if ((string)($in['confirmed'] ?? '') !== '1') {
-            return $fail('Confirm that the payment was actually received before recording it.');
-        }
+    }
+    /* Without a voucher the proof check stays immediate. With one it waits until the real balance is known,
+       because a voucher that covers the whole balance leaves nothing to collect and so nothing to prove. */
+    if ($proofErr !== null && $voucherCode === '') {
+        return $fail($proofErr);
     }
 
     $addonIds = array_values(array_filter(array_map('intval', (array)($in['addon_ids'] ?? [])), static fn(int $v): bool => $v > 0));
@@ -569,6 +575,7 @@ function bill_settle(PDO $pdo, int $adminId, array $in): array
         return $fail('Enter a reason for the discount.');
     }
 
+    $voucher = null;
     try {
         $pdo->beginTransaction();
 
@@ -628,14 +635,36 @@ function bill_settle(PDO $pdo, int $adminId, array $in): array
                 ->execute([$apptId, 'Discount · ' . $discReason, $disc, $adminId]);
         }
 
+        if ($voucherCode !== '') {
+            /* Reward voucher: discount comes only from the reward's configured rule, capped at the remaining balance. */
+            require_once __DIR__ . '/voucher-pos.php';
+            $va = vpos_apply($pdo, $voucherCode, $adminId, $apptId);
+            if (empty($va['ok'])) {
+                $pdo->rollBack();
+                return $fail((string)$va['error']);
+            }
+            $voucher = $va['voucher'];
+        }
+
         $f       = bill_figures($pdo, $apptId, true);
         $balance = $f['balance'];
-        if ($balance <= 0) {
+        /* Only a voucher can bring the balance to exactly zero here; the bill is then closed with a P0.00 voucher-settled row. */
+        $covered = $voucher !== null && $balance <= 0.004;
+        if ($balance <= 0 && !$covered) {
             $pdo->rollBack();
             return $fail('There is no balance to collect.');
         }
+        if ($proofErr !== null && !$covered) {
+            $pdo->rollBack();
+            return $fail($proofErr);
+        }
+        if ($covered) {
+            $method = 'Voucher';
+            $ref    = '';
+        }
 
         $customerId = (int)$f['customer_id'];
+        $vNote      = $voucher !== null ? 'Voucher ' . $voucher['code'] . ' -' . peso($voucher['amount']) : '';
         if ($method === 'Post to Suite') {
             $stmt = $pdo->prepare("SELECT COUNT(*) FROM payments WHERE appointment_id = ? AND payment_status = 'pending' AND payment_method = 'Post to Suite'");
             $stmt->execute([$apptId]);
@@ -644,13 +673,22 @@ function bill_settle(PDO $pdo, int $adminId, array $in): array
                 return $fail('The balance is already posted to the suite folio.');
             }
             $pid = bill_insert_payment($pdo, $apptId, $customerId, $balance, 'Post to Suite', 'pending', 'suite_charge', $ref !== '' ? $ref : null, $adminId, $notes !== '' ? $notes : null, $key);
+            if ($voucher !== null) {
+                if (!vpos_claim($pdo, (int)$voucher['id'], $adminId, $apptId, (float)$voucher['amount'], 'Applied at POS · BVO-INV-' . str_pad((string)$pid, 4, '0', STR_PAD_LEFT))) {
+                    $pdo->rollBack();
+                    return $fail('This voucher was just claimed or changed. Nothing was recorded. Look it up again.');
+                }
+                if (pv_ready($pdo)) {
+                    pv_audit($pdo, $pid, $apptId, 'voucher', (float)$voucher['amount'], mb_substr($vNote . ' applied and claimed · balance posted to suite ' . peso($balance), 0, 255), $adminId);
+                }
+            }
             $pdo->commit();
-            return ['ok' => true, 'payment_id' => $pid, 'balance' => $balance, 'posted' => true, 'invoice' => 'BVO-INV-' . str_pad((string)$pid, 4, '0', STR_PAD_LEFT), 'message' => peso($balance) . ' posted to the suite folio for ' . appt_code($apptId) . '. It stays open until settled.'];
+            return ['ok' => true, 'payment_id' => $pid, 'balance' => $balance, 'posted' => true, 'voucher' => $voucher, 'invoice' => 'BVO-INV-' . str_pad((string)$pid, 4, '0', STR_PAD_LEFT), 'message' => ($voucher !== null ? 'Voucher ' . $voucher['code'] . ' applied (-' . peso($voucher['amount']) . '). ' : '') . peso($balance) . ' posted to the suite folio for ' . appt_code($apptId) . '. It stays open until settled.'];
         }
 
         $amtRaw = trim((string)($in['amount'] ?? ''));
-        $amount = $amtRaw === '' ? $balance : (is_numeric($amtRaw) ? round((float)$amtRaw, 2) : -1.0);
-        if ($amount <= 0) {
+        $amount = $covered ? 0.0 : ($amtRaw === '' ? $balance : (is_numeric($amtRaw) ? round((float)$amtRaw, 2) : -1.0));
+        if ($amount <= 0 && !$covered) {
             $pdo->rollBack();
             return $fail('Enter a payment amount greater than zero.');
         }
@@ -680,12 +718,25 @@ function bill_settle(PDO $pdo, int $adminId, array $in): array
             /* audit trail: who received how much, and the balance before and after */
             $after = $left ? (float)$left['balance'] : 0.0;
             $pdo->prepare('UPDATE payments SET balance_before = ?, balance_after = ? WHERE id = ?')->execute([$balance, $after, $pid]);
-            pv_audit($pdo, $pid, $apptId, $method === 'Cash' ? 'cash' : 'received', $amount, $method . ' received at the front desk · balance ' . peso($balance) . ' to ' . peso($after), $adminId);
+            pv_audit($pdo, $pid, $apptId, $method === 'Cash' ? 'cash' : ($covered ? 'voucher' : 'received'), $amount, ($covered ? 'Fully covered by voucher' : $method . ' received at the front desk') . ' · balance ' . peso($balance) . ' to ' . peso($after) . ($vNote !== '' ? ' · ' . $vNote : ''), $adminId);
+        }
+        if ($voucher !== null) {
+            /* Claimed only now, after the settlement rows exist, and in the same transaction as them. */
+            if (!vpos_claim($pdo, (int)$voucher['id'], $adminId, $apptId, (float)$voucher['amount'], 'Applied at POS · BVO-INV-' . str_pad((string)$pid, 4, '0', STR_PAD_LEFT))) {
+                $pdo->rollBack();
+                return $fail('This voucher was just claimed or changed. Nothing was recorded. Look it up again.');
+            }
+            if (pv_ready($pdo)) {
+                pv_audit($pdo, $pid, $apptId, 'voucher', (float)$voucher['amount'], mb_substr($vNote . ' applied and claimed at settlement', 0, 255), $adminId);
+            }
         }
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
+        }
+        if ($voucher !== null && $e instanceof PDOException && str_contains($e->getMessage(), 'uq_charge_redemption')) {
+            return $fail('This voucher has already been applied to a bill. Nothing was recorded.');
         }
         error_log('[BVO bill_settle] ' . get_class($e) . ': ' . $e->getMessage());
         return $fail('Unable to record the payment right now.');
@@ -698,7 +749,10 @@ function bill_settle(PDO $pdo, int $adminId, array $in): array
         'payment_id' => $pid,
         'invoice'    => $invoice,
         'balance'    => $left ? $left['balance'] : 0.0,
-        'message'    => 'Payment of ' . peso($amount) . ' received via ' . $method . ' for ' . appt_code($apptId) . ' (' . $invoice . ').' . (($left && $left['balance'] > 0) ? ' Balance left: ' . peso($left['balance']) . '.' : ' Appointment is now fully paid.'),
+        'voucher'    => $voucher,
+        'message'    => ($voucher !== null ? 'Voucher ' . $voucher['code'] . ' applied (-' . peso($voucher['amount']) . '). ' : '')
+            . ($covered ? appt_code($apptId) . ' was fully covered by the voucher (' . $invoice . ').' : 'Payment of ' . peso($amount) . ' received via ' . $method . ' for ' . appt_code($apptId) . ' (' . $invoice . ').')
+            . (($left && $left['balance'] > 0) ? ' Balance left: ' . peso($left['balance']) . '.' : ' Appointment is now fully paid.'),
     ];
 }
 
@@ -835,7 +889,8 @@ function bill_receipt(PDO $pdo, int $paymentId): ?array
     $f   = $aid > 0 ? bill_figures($pdo, $aid) : null;
     $charges = [];
     if ($aid > 0) {
-        $stmt = $pdo->prepare('SELECT label, charge_type, amount FROM appointment_charges WHERE appointment_id = ? ORDER BY id ASC');
+        /* reward-voucher discounts are printed on their own summary line, so they are left out of the charge list */
+        $stmt = $pdo->prepare('SELECT label, charge_type, amount FROM appointment_charges WHERE appointment_id = ? AND redemption_id IS NULL ORDER BY id ASC');
         $stmt->execute([$aid]);
         $charges = $stmt->fetchAll();
     }
@@ -844,6 +899,12 @@ function bill_receipt(PDO $pdo, int $paymentId): ?array
     $paidToDate = (float)$stmt->fetchColumn();
     $net = $f ? $f['net'] : (float)$r['amount'];
     $dep = $f ? max((float)$r['downpayment_amount'], 0.0) : 0.0;
+    $vouchers = [];
+    if ($aid > 0) {
+        require_once __DIR__ . '/voucher-pos.php';
+        $vouchers = vpos_bill_vouchers($pdo, $aid);
+    }
+    $vTotal = round(array_sum(array_column($vouchers, 'amount')), 2);
     return [
         'invoice'  => (string)$r['invoice'],
         'date'     => $r['payment_date'] ? date('M j, Y g:i A', strtotime((string)$r['payment_date'])) : '—',
@@ -854,7 +915,8 @@ function bill_receipt(PDO $pdo, int $paymentId): ?array
         'base'     => $f ? $f['total'] : (float)$r['amount'],
         'charges'  => $charges,
         'gross'    => $f ? $f['gross'] : (float)$r['amount'],
-        'discount' => $f ? $f['disc'] : 0.0,
+        'discount' => $f ? max(0.0, round($f['disc'] - $vTotal, 2)) : 0.0,   /* authorized manual discounts only */
+        'vouchers' => $vouchers,                                               /* reward-voucher discounts, shown on their own line */
         'deposit'  => $dep,
         'paid'     => (float)$r['amount'],
         'balance'  => max(0.0, round($net - $paidToDate, 2)),

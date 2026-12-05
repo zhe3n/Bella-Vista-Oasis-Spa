@@ -38,7 +38,8 @@ const CD_SELECT = "SELECT a.id, a.service_id, a.room_id, a.appointment_date, a.s
         a.total_amount, a.guest_count, a.downpayment_amount, a.cancelled_at, a.cancellation_forfeited, a.therapists_required,
         s.service_name, s.description AS service_description, s.room_code, s.duration,
         r.room_name,
-        (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.appointment_id = a.id AND p.payment_status IN ('paid', 'deposit')) AS paid
+        (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.appointment_id = a.id AND p.payment_status IN ('paid', 'deposit')) AS paid,
+        (SELECT COALESCE(SUM(ch.amount), 0) FROM appointment_charges ch WHERE ch.appointment_id = a.id AND ch.charge_type = 'discount') AS voucher_disc
         FROM appointments a
         JOIN services s ON s.id = a.service_id
         LEFT JOIN rooms r ON r.id = a.room_id";
@@ -78,7 +79,7 @@ function cd_balance(array $a): float
 {
     if (!in_array($a['appointment_status'], ['pending', 'confirmed'], true)) return 0.0;
     if ($a['payment_status'] === 'paid') return 0.0;
-    return max(0.0, (float)$a['total_amount'] - (float)$a['paid']);
+    return max(0.0, (float)$a['total_amount'] - (float)($a['voucher_disc'] ?? 0) - (float)$a['paid']);
 }
 
 function cd_view(array $a): array
@@ -129,7 +130,7 @@ function cd_view(array $a): array
         'room' => $a['room_name'] ?: 'To be assigned',
         'status' => CD_STATUS[$a['appointment_status']] ?? ucfirst($a['appointment_status']), 'statusKey' => $a['appointment_status'],
         'payment' => CD_PAYMENT[$a['payment_status']] ?? ucfirst((string)$a['payment_status']),
-        'total' => cd_money((float)$a['total_amount']), 'paid' => cd_money((float)$a['paid']), 'balance' => cd_money(cd_balance($a)),
+        'total' => cd_money(max(0.0, (float)$a['total_amount'] - (float)($a['voucher_disc'] ?? 0))), 'paid' => cd_money((float)$a['paid']), 'balance' => cd_money(cd_balance($a)),
         'guests' => (int)$a['guest_count'], 'canManage' => $canManage,
     ];
 }

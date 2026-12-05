@@ -537,9 +537,105 @@
         var v = parseFloat($('#sfDisc').value);
         return isFinite(v) && v > 0 ? round2(v) : 0;
     }
+    /* Reward voucher: the discount is whatever the server quoted from the reward's configured rule. It is never typed in. */
+    var voucher = null;
+    var voucherToken = 0;
+    var voucherBusy = false;
+    var voucherTimer = null;
+    function voucherAmount() { return voucher ? round2(Number(voucher.apply) || 0) : 0; }
+
     function dueNow() {
         if (!folio) { return 0; }
-        return Math.max(0, round2(folio.balance + pendingAddonSum() - pendingDisc()));
+        return Math.max(0, round2(folio.balance + pendingAddonSum() - pendingDisc() - voucherAmount()));
+    }
+
+    function voucherErr(msg) {
+        var box = $('#voucherErr');
+        box.textContent = msg || '';
+        box.hidden = !msg;
+    }
+
+    function renderVoucher() {
+        var on = !!voucher;
+        $('#voucherOk').hidden = !on;
+        var input = $('#sfVoucher');
+        input.readOnly = on;
+        $('#voucherApply').hidden = on;
+        $('#sfVoucherCode').value = on ? voucher.code : '';
+        if (!on) { return; }
+        $('#voucherName').textContent = voucher.reward;
+        $('#voucherCodeShown').textContent = 'Code ' + voucher.code;
+        $('#voucherAmt').textContent = '−' + money(voucher.apply);
+        $('#voucherNote').textContent = voucher.capped
+            ? 'Configured ' + money(voucher.rule_amount) + ' · limited to the remaining balance'
+            : 'Configured discount · ' + voucher.discount_label;
+    }
+
+    function clearVoucher() {
+        voucherToken++;
+        clearTimeout(voucherTimer);
+        voucherBusy = false;
+        voucher = null;
+        $('#sfVoucher').value = '';
+        voucherErr('');
+        renderVoucher();
+    }
+
+    function voucherQuery(code) {
+        return '/payments.php?action=voucher&code=' + encodeURIComponent(code)
+            + '&appointment_id=' + encodeURIComponent(folio.id)
+            + '&addons=' + encodeURIComponent(pendingAddonSum())
+            + '&discount=' + encodeURIComponent(pendingDisc());
+    }
+
+    function lookupVoucher() {
+        if (!folio || voucher) { return; }
+        var code = $('#sfVoucher').value.trim();
+        if (!code) { voucherErr('Enter or scan a voucher code.'); return; }
+        var token = ++voucherToken;
+        voucherBusy = true;
+        voucherErr('');
+        $('#voucherApply').disabled = true;
+        api(voucherQuery(code)).then(function (d) {
+            if (token !== voucherToken) { return; }
+            if (!d.ok) { voucherErr(d.error || 'Unable to validate that voucher.'); return; }
+            voucher = d.voucher;
+            amountEdited = false;
+            renderVoucher();
+            refreshDue();
+        }).catch(function () {
+            if (token === voucherToken) { voucherErr('Network error. Please try again.'); }
+        }).then(function () {
+            if (token === voucherToken) { voucherBusy = false; $('#voucherApply').disabled = false; }
+        });
+    }
+
+    /* Add-ons or a manual discount changed: ask the server for the voucher quote again so the figures stay exact. */
+    function requoteVoucher() {
+        if (!voucher || !folio) { return; }
+        var code = voucher.code;
+        var token = ++voucherToken;
+        voucherBusy = true;
+        clearTimeout(voucherTimer);
+        voucherTimer = setTimeout(function () {
+            api(voucherQuery(code)).then(function (d) {
+                if (token !== voucherToken) { return; }
+                if (!d.ok) {
+                    voucher = null;
+                    $('#sfVoucher').value = code;
+                    voucherErr((d.error || 'The voucher can no longer be applied.') + ' It was removed from this order.');
+                } else {
+                    voucher = d.voucher;
+                }
+                amountEdited = false;
+                renderVoucher();
+                refreshDue();
+            }).catch(function () {
+                if (token === voucherToken) { voucherErr('Network error while re-checking the voucher. Remove and apply it again.'); }
+            }).then(function () {
+                if (token === voucherToken) { voucherBusy = false; }
+            });
+        }, 250);
     }
 
     function renderLines() {
@@ -556,6 +652,7 @@
         $$('#addonList input:checked').forEach(function (i) { line(i.getAttribute('data-name') + ' (new)', money(i.getAttribute('data-price')), 'is-new'); });
         var d = pendingDisc();
         if (d > 0) { line('Discount (new)', '−' + money(d), 'is-neg is-new'); }
+        if (voucher) { line('Reward Voucher · ' + voucher.code, '−' + money(voucher.apply), 'is-neg is-new'); }
         line('Gross Treatment Total', money(round2(folio.gross + pendingAddonSum())), 'is-sum');
         if (folio.deposit > 0) { line('Deposit / Payments Applied', '−' + money(folio.deposit), 'is-neg'); }
     }
@@ -677,13 +774,20 @@
     $('#sfDigital').addEventListener('change', function () { if (method === 'digital') { $('#sfMethod').value = $('#sfDigital').value; loadQr(); } });
 
     $('#sfAmount').addEventListener('input', function () { amountEdited = true; errBox.hidden = true; renderQrAmount(); });
-    $('#sfDisc').addEventListener('input', function () { amountEdited = false; refreshDue(); });
-    $('#addonList').addEventListener('change', function () { amountEdited = false; refreshDue(); });
+    $('#sfDisc').addEventListener('input', function () { amountEdited = false; refreshDue(); requoteVoucher(); });
+    $('#addonList').addEventListener('change', function () { amountEdited = false; refreshDue(); requoteVoucher(); });
+    $('#voucherApply').addEventListener('click', lookupVoucher);
+    $('#voucherRemove').addEventListener('click', function () { clearVoucher(); amountEdited = false; refreshDue(); });
+    $('#sfVoucher').addEventListener('input', function () { voucherErr(''); });
+    $('#sfVoucher').addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); lookupVoucher(); }   /* barcode / QR scanners finish with Enter */
+    });
 
     function resetFolio() {
         folio = null;
         method = '';
         amountEdited = false;
+        clearVoucher();
         form.hidden = true;
         form.reset();
         folioSelect.value = '';
@@ -710,6 +814,7 @@
             folio = d.folio;
             amountEdited = false;
             form.reset();
+            clearVoucher();
             folioSelect.value = String(folio.id);
             $('#sfAppt').value = String(folio.id);
             $('#sfKey').value = newKey();
@@ -757,8 +862,11 @@
             if (folio.discount + disc > gross + 0.004) { return 'The discount cannot be more than the gross amount of ' + money(gross) + '.'; }
             if ($('#sfDiscWhy').value.trim().length < 3) { return 'Enter a reason for the discount.'; }
         }
+        if (!voucher && $('#sfVoucher').value.trim() !== '') { return 'Apply the voucher code, or clear the voucher field, before continuing.'; }
+        if (voucherBusy) { return 'Wait while the voucher is re-checked.'; }
         var due = dueNow();
-        if (due <= 0) { return 'There is no balance to collect.'; }
+        if (due <= 0 && !voucher) { return 'There is no balance to collect.'; }
+        if (due <= 0) { return ''; }   /* the voucher covers the whole balance: nothing to collect or prove */
         if (method === 'Post to Suite') { return ''; }
         var amt = parseFloat($('#sfAmount').value);
         if (!isFinite(amt) || amt <= 0) { return 'Enter a payment amount greater than zero.'; }
@@ -779,9 +887,15 @@
         var label = method === 'digital' ? $('#sfDigital').value : method;
         var due = dueNow();
         var amt = method === 'Post to Suite' ? due : parseFloat($('#sfAmount').value);
-        $('#cfText').textContent = method === 'Post to Suite'
+        var vPrefix = voucher ? 'Apply voucher ' + voucher.code + ' (−' + money(voucher.apply) + ') and mark it Claimed. ' : '';
+        if (voucher && due <= 0) {
+            $('#cfText').textContent = vPrefix + 'The voucher covers the whole balance of ' + folio.guest + ' (' + folio.code + '), so no payment is collected and the folio is closed.';
+            openModal($('#confirmModal'));
+            return;
+        }
+        $('#cfText').textContent = vPrefix + (method === 'Post to Suite'
             ? 'Post ' + money(amt) + ' to the suite folio of ' + folio.guest + ' (' + folio.code + ')? The charge stays open until settled.'
-            : 'Record ' + money(amt) + ' received via ' + label + ' from ' + folio.guest + ' (' + folio.code + ')?' + (amt + 0.004 < due ? ' A balance of ' + money(round2(due - amt)) + ' will remain.' : ' This settles the folio in full.');
+            : 'Record ' + money(amt) + ' received via ' + label + ' from ' + folio.guest + ' (' + folio.code + ')?' + (amt + 0.004 < due ? ' A balance of ' + money(round2(due - amt)) + ' will remain.' : ' This settles the folio in full.'));
         openModal($('#confirmModal'));
     });
 
@@ -796,7 +910,7 @@
         if (win) { win.document.write('<p style="font-family:sans-serif;padding:16px">Preparing receipt…</p>'); }
         var fd = new FormData(form);
         fd.set('payment_method', method === 'digital' ? $('#sfDigital').value : method);
-        if (method === 'Post to Suite') { fd.delete('amount'); }
+        if (method === 'Post to Suite' || (voucher && dueNow() <= 0)) { fd.delete('amount'); }
         fd.set('csrf', csrf);
         api('/payments.php', { method: 'POST', body: fd }).then(function (d) {
             if (!d.ok) {

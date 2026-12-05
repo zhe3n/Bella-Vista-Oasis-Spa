@@ -87,6 +87,12 @@ try {
     if ($action === 'folios') {
         pay_out(['ok' => true, 'folios' => bill_folio_list($pdo)]);
     }
+    if ($action === 'voucher') {
+        require_once __DIR__ . '/../includes/voucher-pos.php';
+        $pa = (float)($_GET['addons'] ?? 0);
+        $pd = (float)($_GET['discount'] ?? 0);
+        pay_out(vpos_preview($pdo, (string)($_GET['code'] ?? ''), (int)($_GET['appointment_id'] ?? 0), is_finite($pa) ? $pa : 0.0, is_finite($pd) ? $pd : 0.0));
+    }
     if ($action === 'folio') {
         $f = bill_folio($pdo, (int)($_GET['id'] ?? 0));
         pay_out($f ? ['ok' => true, 'folio' => $f] : ['ok' => false, 'error' => 'That appointment no longer exists.']);

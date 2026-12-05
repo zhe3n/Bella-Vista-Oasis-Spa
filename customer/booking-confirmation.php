@@ -57,7 +57,8 @@ $waiver = $wv->fetch() ?: null;
 
 $ref     = qrp_ref((int)$a['id']);
 $apptSt  = (string)$a['appointment_status'];
-$total   = round((float)$a['total_amount'], 2);
+$voucherDisc = pv_discount_total($pdo, (int)$a['id']);
+$total   = max(0.0, round((float)$a['total_amount'] - $voucherDisc, 2));
 
 /* ---------- Appointment status: comes only from appointments.appointment_status ---------- */
 $apptUi = [
@@ -275,6 +276,7 @@ require __DIR__ . '/includes/header.php';
                 <div class="bk-total bkc-total"><span>Appointment Total</span><b><?= e(bkc_money($total)) ?></b></div>
                 <dl class="bk-dl bkc-sum">
                     <?php if ((float)$a['extra_person_fee'] > 0): ?><div><dt>Includes extra guest charge</dt><dd><?= e(bkc_money((float)$a['extra_person_fee'])) ?></dd></div><?php endif; ?>
+                    <?php if ($voucherDisc > 0): ?><div><dt>Voucher discount applied</dt><dd>−<?= e(bkc_money($voucherDisc)) ?></dd></div><?php endif; ?>
                     <?php if ((float)$a['membership_discount'] > 0): ?><div><dt>Member discount applied</dt><dd>−<?= e(bkc_money((float)$a['membership_discount'])) ?></dd></div><?php endif; ?>
                     <div><dt>Payment option</dt><dd><?= e($optionLabel) ?></dd></div>
                     <div class="is-key"><dt>Amount due now</dt><dd><?= $dueNow === null ? '<span class="bkc-na">' . e($notSet) . '</span>' : e(bkc_money($dueNow)) ?></dd></div>
