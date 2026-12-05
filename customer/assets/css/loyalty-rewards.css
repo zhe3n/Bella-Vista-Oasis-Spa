@@ -570,7 +570,8 @@ body.lr-lock {
   box-shadow: 0 0 0 3px rgba(231, 198, 143, 0.5), 0 18px 40px rgba(152, 107, 194, 0.2);
 }
 .lr-voucher.expired,
-.lr-voucher.cancelled {
+.lr-voucher.cancelled,
+.lr-voucher.claimed {
   filter: grayscale(0.55);
   opacity: 0.82;
 }
@@ -603,7 +604,8 @@ body.lr-lock {
   font: 700 11px var(--sans);
 }
 .lr-vstate.expired,
-.lr-vstate.cancelled {
+.lr-vstate.cancelled,
+.lr-vstate.claimed {
   border-color: var(--border);
   color: var(--text-2);
 }

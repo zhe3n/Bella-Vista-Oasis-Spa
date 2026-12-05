@@ -54,6 +54,10 @@ try {
             ml_out(ml_renew($pdo, (int)($_POST['customer_id'] ?? 0), $adminId));
         case 'redeem':
             ml_out(ml_redeem($pdo, $_POST, $adminId));
+        case 'voucher_lookup':
+            ml_out(ml_voucher_lookup($pdo, (string)($_POST['code'] ?? '')));
+        case 'voucher_claim':
+            ml_out(ml_voucher_claim($pdo, (string)($_POST['code'] ?? ''), $adminId, (int)($_POST['appointment_id'] ?? 0), (float)($_POST['discount_amount'] ?? 0)));
         case 'reverse':
             ml_out(ml_reverse($pdo, (int)($_POST['id'] ?? 0), (string)($_POST['reason'] ?? ''), $adminId));
         case 'save_settings':

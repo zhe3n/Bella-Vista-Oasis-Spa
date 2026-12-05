@@ -99,7 +99,6 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
         <div class="bk-layout">
             <div class="bk-main">
 
-                <!-- STEP 1 -->
                 <section class="bk-card" data-step="1" aria-labelledby="st1">
                     <p class="bk-label-sm">Guest Details</p>
                     <h2 class="bk-h2" id="st1">Guest &amp; Contact Identification</h2>
@@ -130,7 +129,6 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                     <div class="bk-actions"><button type="button" class="bk-btn bk-btn-primary" data-next>Continue to Service Selection &rarr;</button></div>
                 </section>
 
-                <!-- STEP 2 -->
                 <section class="bk-card" data-step="2" aria-labelledby="st2" hidden>
                     <p class="bk-label-sm">Treatment &amp; Chamber</p>
                     <h2 class="bk-h2" id="st2">Chamber &amp; Guest Selection</h2>
@@ -182,7 +180,6 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                     <div class="bk-actions"><button type="button" class="bk-btn bk-btn-line" data-prev>&larr; Back</button><button type="button" class="bk-btn bk-btn-primary" data-next>Continue to Scheduling &rarr;</button></div>
                 </section>
 
-                <!-- STEP 3 -->
                 <section class="bk-card" data-step="3" aria-labelledby="st3" hidden>
                     <p class="bk-label-sm">Availability</p>
                     <h2 class="bk-h2" id="st3">Select Your Sanctuary Schedule</h2>
@@ -195,7 +192,6 @@ $pct = $memberOk ? (float)$member['discount_pct'] : 0.0;
                     <div class="bk-actions"><button type="button" class="bk-btn bk-btn-line" data-prev>&larr; Back</button><button type="button" class="bk-btn bk-btn-primary" data-next>Continue to Declaration &rarr;</button></div>
                 </section>
 
-                <!-- STEP 4 -->
                 <section class="bk-card" data-step="4" aria-labelledby="st4" hidden>
                     <p class="bk-label-sm">Consent</p>
                     <h2 class="bk-h2" id="st4">Guest Declaration &amp; Wellness Waiver</h2>

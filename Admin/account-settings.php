@@ -97,7 +97,6 @@ function acc_switch(string $key, bool $checked, string $label): string
 
 <form id="accForm" autocomplete="off" novalidate>
 
-<!-- ============ TAB · PROFILE & SECURITY ============ -->
 <section class="sc-panel" data-panel="profile" role="tabpanel">
     <div class="sc-cols">
         <div class="sc-stack">
@@ -236,7 +235,6 @@ function acc_switch(string $key, bool $checked, string $label): string
     </div>
 </section>
 
-<!-- ============ TAB · NOTIFICATIONS ============ -->
 <section class="sc-panel" data-panel="notifications" role="tabpanel" hidden>
     <article class="card">
         <div class="card-head"><div><p class="label-small">Recent Notices</p><h2 class="card-title">Notification History</h2></div></div>
@@ -257,7 +255,6 @@ function acc_switch(string $key, bool $checked, string $label): string
     </article>
 </section>
 
-<!-- ============ TAB · SHIFT & STAFF ============ -->
 <section class="sc-panel" data-panel="shift" role="tabpanel" hidden>
     <article class="card">
         <div class="card-head"><div><p class="label-small">Operations</p><h2 class="card-title">Sanctuary Shift &amp; Staff</h2></div></div>
@@ -269,7 +266,6 @@ function acc_switch(string $key, bool $checked, string $label): string
     </article>
 </section>
 
-<!-- ============ TAB · BILLING ============ -->
 <section class="sc-panel" data-panel="billing" role="tabpanel" hidden>
     <article class="card">
         <div class="card-head"><div><p class="label-small">Fiscal</p><h2 class="card-title">Billing &amp; Fiscal Preferences</h2></div></div>
@@ -285,7 +281,6 @@ function acc_switch(string $key, bool $checked, string $label): string
     </article>
 </section>
 
-<!-- ============ TAB · AUDIT ============ -->
 <section class="sc-panel" data-panel="audit" role="tabpanel" hidden>
     <article class="card">
         <div class="card-head"><div><p class="label-small">Accountability</p><h2 class="card-title">System Audit Log</h2></div><span class="sc-tag">Your actions</span></div>

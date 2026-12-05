@@ -20,7 +20,9 @@ try {
 
 $pageTitle     = 'Membership & Loyalty';
 $crumb         = 'Membership & Loyalty';
-$footerScripts = $ready ? [url('/assets/js/membership-loyalty.js')] : [];
+$jsFile        = __DIR__ . '/assets/js/membership-loyalty.js';
+$jsVer         = is_file($jsFile) ? (string)filemtime($jsFile) : '1';
+$footerScripts = $ready ? [url('/assets/js/membership-loyalty.js') . '?v=' . $jsVer] : [];
 $cssFile       = __DIR__ . '/assets/css/membership-loyalty.css';
 $cssVer        = is_file($cssFile) ? (string)filemtime($cssFile) : '1';
 require __DIR__ . '/includes/header.php';
@@ -38,6 +40,7 @@ require __DIR__ . '/includes/header.php';
         <button type="button" class="btn btn-outline" id="btnRewards"><?= icon('gift') ?><span>Manage Rewards</span></button>
         <button type="button" class="btn btn-primary" id="btnCreateReward"><?= icon('plus') ?><span>Create Reward</span></button>
         <button type="button" class="btn btn-primary" id="btnAdjust"><?= icon('plus') ?><span>Adjust Member Points</span></button>
+        <button type="button" class="btn btn-primary" id="btnClaim"><?= icon('check-ring') ?><span>Claim Voucher</span></button>
     </div>
     <?php endif; ?>
 </section>
@@ -356,6 +359,33 @@ require __DIR__ . '/includes/header.php';
             <input type="search" id="en_search" placeholder="Search customer name or email" autocomplete="off">
             <div class="pick-list" id="en_results" hidden></div></div>
         <p class="cell-sub">Pick an existing customer. No duplicate customer profile is created.</p>
+    </div>
+</div>
+
+<div class="modal" id="claimModal" role="dialog" aria-modal="true" aria-labelledby="claimTitle" hidden>
+    <div class="modal-card modal-lg">
+        <form id="claimForm" novalidate>
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="voucher_claim">
+            <header class="modal-head">
+                <div><p class="label-small">Front Desk</p><h2 class="card-title" id="claimTitle">Claim Voucher</h2></div>
+                <button type="button" class="icon-btn" data-close aria-label="Close"><?= icon('close') ?></button>
+            </header>
+            <p class="form-error" id="claimError" role="alert" hidden></p>
+            <div class="form-grid">
+                <div class="field field-full"><label for="cl_code">Voucher Code</label><input type="text" id="cl_code" name="code" maxlength="30" placeholder="RDM-000000-ABC123" autocomplete="off" spellcheck="false" required></div>
+            </div>
+            <dl class="ins-grid" id="claimInfo" hidden></dl>
+            <div class="form-grid" id="claimApply" hidden>
+                <div class="field field-full"><label for="cl_appt">Apply discount to appointment</label><select id="cl_appt" name="appointment_id"></select></div>
+                <div class="field field-full" id="claimAmtRow"><label for="cl_amt">Discount Amount (₱)</label><input type="number" id="cl_amt" name="discount_amount" min="0" step="0.01"></div>
+            </div>
+            <p class="cell-sub" id="claimNote">Enter the code the guest shows, then verify it. A voucher can be claimed only once.</p>
+            <footer class="modal-foot">
+                <button type="button" class="btn btn-outline" id="claimVerify"><span>Verify Code</span></button>
+                <button type="submit" class="btn btn-primary" id="claimSave" disabled><span>Mark as Claimed</span></button>
+            </footer>
+        </form>
     </div>
 </div>
 

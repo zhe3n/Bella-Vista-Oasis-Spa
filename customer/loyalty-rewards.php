@@ -245,6 +245,11 @@ require __DIR__ . '/includes/header.php';
                             <li>Our staff will verify the code against your account.</li>
                             <li>One use only. Not exchangeable for cash.</li>
                         </ol>
+                        <?php elseif ($v['state'] === 'claimed'): ?>
+                        <p>This voucher was claimed on <?= e(date('M j, Y', strtotime((string)$v['claimed_at']))) ?> and has been used. It cannot be used again.</p>
+                        <?php if (!empty($v['applied_appointment_id'])): ?>
+                        <p>Applied to reservation BVO-<?= e(str_pad((string)(int)$v['applied_appointment_id'], 4, '0', STR_PAD_LEFT)) ?>: <?= e('₱' . number_format((float)$v['applied_amount'], 2)) ?> off.</p>
+                        <?php endif; ?>
                         <?php elseif ($v['state'] === 'expired'): ?>
                         <p>This voucher has expired and can no longer be claimed.</p>
                         <?php else: ?>

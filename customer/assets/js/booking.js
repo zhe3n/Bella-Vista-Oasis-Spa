@@ -76,10 +76,6 @@
         BV.state.slotLabel = '';
     }
 
-    /* =====================================
-       NUMBER OF GUESTS AND ROOM SELECTION
-    ===================================== */
-
     /* Show only rooms that fit the selected treatment, are available, and have enough physical capacity. */
     function filterRooms() {
 
@@ -168,11 +164,6 @@
             );
         });
     }
-
-    
-    /* =====================================
-       AVAILABLE TIME SLOTS
-    ===================================== */
 
     function renderSlots(res) {
 
@@ -329,10 +320,6 @@
         });
     }
 
-    /* =====================================
-       DATE SELECTION
-    ===================================== */
-
     function selectDate(v) {
 
         dateHidden.value = v;
@@ -454,10 +441,6 @@
         }).then(buildDates);
     }
 
-    /* =====================================
-       EVENT LISTENERS
-    ===================================== */
-
     document.querySelectorAll('input[name="service_id"]')
         .forEach(function (r) {
 
@@ -507,10 +490,6 @@
             loadSlots();
         }
     };
-
-    /* =====================================
-       BOOKING CONFIRMATION
-    ===================================== */
 
     var modal = $('bkModal');
     var confirmBtn = $('bkConfirm');
@@ -580,10 +559,6 @@
 
         form.submit();
     });
-
-    /* =====================================
-       INITIALIZATION
-    ===================================== */
 
     var ini = BV.cfg.initial || {};
 

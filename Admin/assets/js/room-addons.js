@@ -418,13 +418,11 @@
         });
     }
 
-    // Add new add-on
     document.getElementById('addonAddBtn')
         .addEventListener('click', function () {
             openModal(null);
         });
 
-    // Close modal
     document.querySelectorAll('[data-addon-close]')
         .forEach(function (button) {
             button.addEventListener('click', closeModal);
@@ -442,11 +440,9 @@
         }
     });
 
-    // Search and filters
     search.addEventListener('input', render);
     statusFilter.addEventListener('change', render);
 
-    // Save add-on
     form.addEventListener('submit', function (event) {
         event.preventDefault();
 
@@ -488,7 +484,6 @@
         });
     });
 
-    // Initial load
     load();
 
 }());

@@ -242,17 +242,48 @@ function cl_redeem(PDO $pdo, int $cid, int $rewardId, string $token): array
     return ['ok' => true, 'reference' => $ref, 'message' => $rw['name'] . ' redeemed. Voucher ' . $ref . '. Your remaining balance is ' . number_format($balance - $rw['points']) . ' points.'];
 }
 
+function cl_claim_cols(PDO $pdo): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+    try {
+        $have = [];
+        foreach ($pdo->query('SHOW COLUMNS FROM reward_redemptions')->fetchAll() as $c) {
+            $have[(string)$c['Field']] = true;
+        }
+        if (empty($have['claimed_at'])) {
+            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN claimed_at DATETIME NULL DEFAULT NULL');
+        }
+        if (empty($have['claimed_by'])) {
+            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN claimed_by INT NULL DEFAULT NULL');
+        }
+        if (empty($have['applied_appointment_id'])) {
+            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN applied_appointment_id INT NULL DEFAULT NULL');
+        }
+        if (empty($have['applied_amount'])) {
+            $pdo->exec('ALTER TABLE reward_redemptions ADD COLUMN applied_amount DECIMAL(10,2) NULL DEFAULT NULL');
+        }
+    } catch (Throwable $e) {
+        error_log('[BVO voucher columns] ' . $e->getMessage());
+    }
+}
+
 function cl_vouchers(PDO $pdo, int $cid): array
 {
-    $st = $pdo->prepare('SELECT d.id, d.redemption_reference, d.points_used, d.redemption_status, d.redeemed_at, w.reward_name, w.reward_category, w.valid_until FROM reward_redemptions d JOIN rewards w ON w.id = d.reward_id WHERE d.customer_id = ? ORDER BY d.id DESC');
+    cl_claim_cols($pdo);
+    $st = $pdo->prepare('SELECT d.id, d.redemption_reference, d.points_used, d.redemption_status, d.redeemed_at, d.claimed_at, d.applied_appointment_id, d.applied_amount, w.reward_name, w.reward_category, w.valid_until FROM reward_redemptions d JOIN rewards w ON w.id = d.reward_id WHERE d.customer_id = ? ORDER BY d.id DESC');
     $st->execute([$cid]);
     $today = date('Y-m-d');
     $out = [];
     foreach ($st->fetchAll() as $r) {
         $state = strtolower((string)$r['redemption_status']);
-        if ($state === 'completed') $state = ($r['valid_until'] && $r['valid_until'] < $today) ? 'expired' : 'ready';
+        if (!empty($r['claimed_at'])) $state = 'claimed';
+        elseif ($state === 'completed') $state = ($r['valid_until'] && $r['valid_until'] < $today) ? 'expired' : 'ready';
         $r['state'] = $state;
-        $r['state_label'] = ['ready' => 'Ready to claim', 'expired' => 'Expired', 'cancelled' => 'Cancelled'][$state] ?? ucfirst($state);
+        $r['state_label'] = ['ready' => 'Ready to claim', 'claimed' => 'Claimed', 'expired' => 'Expired', 'cancelled' => 'Cancelled'][$state] ?? ucfirst($state);
         $out[] = $r;
     }
     return $out;

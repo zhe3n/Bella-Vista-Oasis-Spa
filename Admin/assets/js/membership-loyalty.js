@@ -141,7 +141,7 @@
     var currentMember = null;
 
     function statusBadge(status) {
-        var map = { active: 'ok', completed: 'ok', inactive: 'off', expired: 'bad', reversed: 'bad', cancelled: 'bad', pending: 'warn' };
+        var map = { active: 'ok', completed: 'ok', claimed: 'ok', inactive: 'off', expired: 'bad', reversed: 'bad', cancelled: 'bad', pending: 'warn' };
         var b = el('span', 'ml-badge is-' + (map[status] || 'off'));
         b.appendChild(el('i', 'ml-dot'));
         b.appendChild(document.createTextNode(String(status).charAt(0).toUpperCase() + String(status).slice(1)));
@@ -778,6 +778,127 @@
             refreshAll();
             if (currentMember && !$('#memberModal').hidden) { openMember(currentMember); }
         }).catch(function () { busy(b, false); showError('#adjustError', 'Network error. Please try again.'); });
+    });
+
+    var claimForm = $('#claimForm');
+    var claimVerified = '';
+    function claimReset() {
+        claimForm.reset();
+        claimVerified = '';
+        showError('#claimError', '');
+        var info = $('#claimInfo');
+        info.textContent = '';
+        info.hidden = true;
+        $('#claimSave').disabled = true;
+        $('#claimApply').hidden = true;
+        $('#cl_appt').textContent = '';
+        $('#cl_amt').value = '';
+        $('#claimNote').textContent = 'Enter the code the guest shows, then verify it. A voucher can be claimed only once.';
+    }
+    function claimApplyUi(v, claimable, appts) {
+        var box = $('#claimApply');
+        var sel = $('#cl_appt');
+        sel.textContent = '';
+        $('#cl_amt').value = '';
+        if (!claimable || !v.is_discount) { box.hidden = true; return; }
+        var none = el('option', null, 'Claim only (do not apply to a bill)');
+        none.value = '';
+        sel.appendChild(none);
+        (appts || []).forEach(function (a) {
+            var o = el('option', null, a.code + ' · ' + dateLabel(a.date) + ' ' + a.time + ' · ' + (a.service || 'Appointment') + ' · balance ' + peso(a.balance));
+            o.value = String(a.id);
+            o.setAttribute('data-balance', String(a.balance));
+            sel.appendChild(o);
+        });
+        box.hidden = false;
+        $('#claimAmtRow').hidden = true;
+        sel.onchange = function () {
+            var opt = sel.options[sel.selectedIndex];
+            var on = !!sel.value;
+            $('#claimAmtRow').hidden = !on;
+            if (on) {
+                var bal = parseFloat(opt.getAttribute('data-balance')) || 0;
+                var amt = v.discount_default ? Math.min(v.discount_default, bal) : bal;
+                $('#cl_amt').value = String(amt);
+                $('#cl_amt').max = String(bal);
+            } else {
+                $('#cl_amt').value = '';
+            }
+        };
+    }
+    function claimShow(v, claimable, note, appts) {
+        var info = $('#claimInfo');
+        info.textContent = '';
+        function row(k, val) { var w = el('div'); w.appendChild(el('dt', null, k)); var dd = el('dd'); if (val instanceof Node) { dd.appendChild(val); } else { dd.textContent = val; } w.appendChild(dd); info.appendChild(w); }
+        row('Voucher', v.code);
+        row('Guest', v.customer + (v.email ? ' · ' + v.email : ''));
+        row('Reward', v.reward + ' · ' + v.category);
+        row('Points used', num(v.points));
+        row('Redeemed', dateTimeLabel(v.redeemed_at));
+        row('Valid until', v.valid_until ? dateLabel(v.valid_until) : 'No expiry');
+        row('Status', statusBadge(v.state === 'ready' ? 'active' : v.state));
+        if (v.claimed_at) { row('Claimed', dateTimeLabel(v.claimed_at) + (v.claimed_by ? ' · ' + v.claimed_by : '')); }
+        if (v.applied_appointment) { row('Applied to', v.applied_appointment + ' · ' + peso(v.applied_amount) + ' off'); }
+        claimApplyUi(v, claimable, appts);
+        info.hidden = false;
+        claimVerified = claimable ? v.code : '';
+        $('#claimSave').disabled = !claimable;
+        $('#claimNote').textContent = claimable ? 'Check the guest and reward above, then mark the voucher as claimed. This cannot be undone.' + (v.is_discount ? ' To use the discount now, pick the appointment first.' : '') : (note || 'This voucher cannot be claimed.');
+    }
+    function claimLookup() {
+        showError('#claimError', '');
+        var code = $('#cl_code').value.trim();
+        if (!code) { showError('#claimError', 'Enter the voucher code.'); return; }
+        var b = $('#claimVerify');
+        busy(b, true, 'Checking…');
+        postData({ action: 'voucher_lookup', code: code }).then(function (r) {
+            busy(b, false);
+            if (!r.ok) {
+                $('#claimInfo').hidden = true;
+                $('#claimSave').disabled = true;
+                claimVerified = '';
+                showError('#claimError', r.error || 'Unable to look up this voucher.');
+                return;
+            }
+            claimShow(r.voucher, r.claimable, r.note, r.appointments);
+        }).catch(function () { busy(b, false); showError('#claimError', 'Network error. Please try again.'); });
+    }
+    $('#btnClaim').addEventListener('click', function () {
+        claimReset();
+        openModal($('#claimModal'));
+        $('#cl_code').focus();
+    });
+    $('#claimVerify').addEventListener('click', claimLookup);
+    $('#cl_code').addEventListener('input', function () {
+        if (claimVerified && this.value.trim().toUpperCase() !== claimVerified) {
+            claimVerified = '';
+            $('#claimSave').disabled = true;
+            $('#claimInfo').hidden = true;
+        }
+    });
+    $('#cl_code').addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); claimLookup(); }
+    });
+    claimForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        showError('#claimError', '');
+        if (!claimVerified) { claimLookup(); return; }
+        var b = $('#claimSave');
+        busy(b, true, 'Claiming…');
+        var extra = { code: claimVerified };
+        if (!$('#cl_appt').value) { extra.appointment_id = ''; extra.discount_amount = ''; }
+        postForm(claimForm, extra).then(function (r) {
+            busy(b, false);
+            if (!r.ok) {
+                showError('#claimError', r.error || 'Unable to claim this voucher.');
+                if (r.voucher) { claimShow(r.voucher, false, r.error); }
+                else { b.disabled = true; }
+                return;
+            }
+            closeModal($('#claimModal'));
+            toast(r.message || 'Voucher claimed.');
+            refreshAll();
+        }).catch(function () { busy(b, false); showError('#claimError', 'Network error. Please try again.'); });
     });
 
     var tcState = null;

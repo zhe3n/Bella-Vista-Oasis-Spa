@@ -340,8 +340,6 @@
   }
 }
 
-/* ===== Polish pass: header, explanations, details, ledger, locked QR, responsive ===== */
-
 /* header */
 .bkc-refbox {
   display: inline-grid;
