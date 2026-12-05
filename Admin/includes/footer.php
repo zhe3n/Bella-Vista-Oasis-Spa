@@ -35,6 +35,7 @@ $spJs = __DIR__ . '/../assets/js/slot-picker.js';
     reset();
 })();
 </script>
-<script src="<?= e(url('/assets/js/dashboard.js')) ?>"></script>
+<?php $dashJs = __DIR__ . '/../assets/js/dashboard.js'; ?>
+<script src="<?= e(url('/assets/js/dashboard.js')) ?>?v=<?= e(is_file($dashJs) ? (string)filemtime($dashJs) : '1') ?>"></script>
 </body>
 </html>

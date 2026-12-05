@@ -6,16 +6,16 @@ require_once __DIR__ . '/includes/dashboard-data.php';
 require_once __DIR__ . '/assets/icons/icons.php';
 
 $pdo       = db();
-$today     = date('Y-m-d');
-$yesterday = date('Y-m-d', strtotime('-1 day'));
+$today     = dash_today();
+$yesterday = date('Y-m-d', strtotime($today . ' -1 day'));
 $adminId   = (int)$_SESSION['admin_id'];
 $loadError = null;
 
 try {
     $stats         = get_dashboard_stats($pdo, $today, $yesterday);
     $trend         = get_week_trend($pdo, $today);
-    $dist          = get_distribution($pdo);
-    $rooms         = get_rooms($pdo);
+    $dist          = get_distribution($pdo, 'all', $today);
+    $suites        = $stats['suites'];
     $announcements = get_announcements($pdo);
     $notifications = get_notifications($pdo, $adminId);
     $schedule      = fetch_schedule($pdo, $today, 'all', '', 1);
@@ -26,25 +26,13 @@ try {
     exit('Unable to load dashboard data: ' . e(get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')'));
 }
 
-$hour     = (int)date('G');
-$greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
+$greeting = dash_greeting();
 $fullName = (string)($_SESSION['admin_name'] ?? 'Administrator');
 $parts    = preg_split('/\s+/', trim($fullName));
 $first    = $parts[0] !== '' ? $parts[0] : 'Administrator';
 
-$t = $stats['today'];
-$y = $stats['yesterday'];
-$confirmedPct = $t['all'] > 0 ? round($t['confirmed'] / $t['all'] * 100) : 0;
-$completedPct = $t['all'] > 0 ? round($t['completed'] / $t['all'] * 100) : 0;
-[$dAllCls, $dAllTxt]   = dash_delta((int)$t['all'], (int)$y['all'], 'vs yesterday');
-[$dConfCls, $dConfTxt] = dash_delta((int)$t['confirmed'], (int)$y['confirmed'], 'vs yesterday');
-[$dCompCls, $dCompTxt] = dash_delta((int)$t['completed'], (int)$y['completed'], 'vs yesterday');
-
-$roomsBooked = max(0, $stats['rooms_total'] - $stats['rooms_available']);
-
-$summary = $t['all'] . ' treatment' . ($t['all'] === 1 ? '' : 's') . ' scheduled today'
-    . ' · ' . $stats['pending_upcoming'] . ' awaiting confirmation'
-    . ' · ' . $stats['rooms_available'] . ' of ' . $stats['rooms_total'] . ' suites available';
+$t    = $stats['today'];
+$view = dash_stat_view($stats, $today);
 
 $statusLabels = dash_status_map();
 $chartPayload = [
@@ -61,9 +49,9 @@ require __DIR__ . '/includes/header.php';
 <section class="welcome">
     <div class="welcome-text">
         <p class="status-pill"><span class="dot"></span> All Systems Operational</p>
-        <h1><?= e($greeting) ?>, <?= e($first) ?>.<br>Sanctuary is <em>operating smoothly.</em></h1>
-        <p class="welcome-date"><?= e(date('l, F j, Y')) ?></p>
-        <p class="welcome-sum"><?= e($summary) ?></p>
+        <h1><span id="liveGreeting"><?= e($greeting) ?></span>, <?= e($first) ?>.<br>Sanctuary is <em>operating smoothly.</em></h1>
+        <p class="welcome-date" id="liveDate"><?= e(date('l, F j, Y')) ?></p>
+        <p class="welcome-sum" id="liveSummary"><?= e($view['summary']) ?></p>
     </div>
     <div class="welcome-actions">
         <?php $hasQr = is_file(__DIR__ . '/qr-checkin.php'); ?>
@@ -79,36 +67,44 @@ require __DIR__ . '/includes/header.php';
     </div>
 </section>
 
+<p class="live-error" id="liveError" role="status" hidden>Live refresh is paused. Retrying automatically.</p>
+
 <section class="stats stats-6" aria-label="Key statistics">
     <article class="stat">
         <div class="stat-top"><span class="label-small">Total Appointments</span><span class="stat-ico"><?= icon('calendar') ?></span></div>
-        <p class="stat-value"><?= (int)$t['all'] ?></p>
-        <p class="stat-note delta-<?= e($dAllCls) ?>"><?= e($dAllTxt) ?></p>
+        <p class="stat-scope">Today · all statuses</p>
+        <p class="stat-value" data-stat="all"><?= (int)$view['all']['value'] ?></p>
+        <p class="stat-note <?= e($view['all']['cls']) ?>" data-stat-note="all"><?= e($view['all']['note']) ?></p>
     </article>
     <article class="stat">
         <div class="stat-top"><span class="label-small">Confirmed Bookings</span><span class="stat-ico"><?= icon('check') ?></span></div>
-        <p class="stat-value"><?= (int)$t['confirmed'] ?></p>
-        <p class="stat-note delta-<?= e($dConfCls) ?>"><?= e($dConfTxt) ?> · <?= (int)$confirmedPct ?>% of today</p>
+        <p class="stat-scope">Today</p>
+        <p class="stat-value" data-stat="confirmed"><?= (int)$view['confirmed']['value'] ?></p>
+        <p class="stat-note <?= e($view['confirmed']['cls']) ?>" data-stat-note="confirmed"><?= e($view['confirmed']['note']) ?></p>
     </article>
     <article class="stat">
         <div class="stat-top"><span class="label-small">Completed Sessions</span><span class="stat-ico"><?= icon('check-ring') ?></span></div>
-        <p class="stat-value"><?= (int)$t['completed'] ?></p>
-        <p class="stat-note delta-<?= e($dCompCls) ?>"><?= e($dCompTxt) ?> · <?= (int)$completedPct ?>% of today</p>
+        <p class="stat-scope">Today</p>
+        <p class="stat-value" data-stat="completed"><?= (int)$view['completed']['value'] ?></p>
+        <p class="stat-note <?= e($view['completed']['cls']) ?>" data-stat-note="completed"><?= e($view['completed']['note']) ?></p>
     </article>
     <article class="stat">
         <div class="stat-top"><span class="label-small">Pending Requests</span><span class="stat-ico"><?= icon('clock') ?></span></div>
-        <p class="stat-value"><?= (int)$stats['pending_upcoming'] ?></p>
-        <p class="stat-note"><?= (int)$t['pending'] ?> scheduled for today</p>
+        <p class="stat-scope">Today and upcoming</p>
+        <p class="stat-value" data-stat="pending"><?= (int)$view['pending']['value'] ?></p>
+        <p class="stat-note" data-stat-note="pending"><?= e($view['pending']['note']) ?></p>
     </article>
     <article class="stat">
         <div class="stat-top"><span class="label-small">Available Suites</span><span class="stat-ico"><?= icon('door') ?></span></div>
-        <p class="stat-value"><?= (int)$stats['rooms_available'] ?></p>
-        <p class="stat-note">of <?= (int)$stats['rooms_total'] ?> total suites</p>
+        <p class="stat-scope">Right now</p>
+        <p class="stat-value" data-stat="suites"><?= (int)$view['suites']['value'] ?></p>
+        <p class="stat-note" data-stat-note="suites"><?= e($view['suites']['note']) ?></p>
     </article>
     <article class="stat stat-revenue">
         <div class="stat-top"><span class="label-small">Total Revenue</span><span class="stat-ico"><?= icon('wallet') ?></span></div>
-        <p class="stat-value stat-money"><?= e(peso($stats['revenue_total'])) ?></p>
-        <p class="stat-note"><?= e(peso($stats['revenue_today'])) ?> collected today</p>
+        <p class="stat-scope">All-time collected</p>
+        <p class="stat-value stat-money" data-stat="revenue"><?= e($view['revenue']['value']) ?></p>
+        <p class="stat-note" data-stat-note="revenue"><?= e($view['revenue']['note']) ?></p>
     </article>
 </section>
 
@@ -119,47 +115,34 @@ require __DIR__ . '/includes/header.php';
                 <div>
                     <p class="label-small">Last 7 Days</p>
                     <h2 id="flowTitle" class="card-title">Intake Telemetry &amp; Flow Rhythm</h2>
-                    <p class="card-sub">Daily appointment totals across the past seven days.</p>
+                    <p class="card-sub" id="flowRange">Daily appointment totals, <?= e($trend['range']) ?>.</p>
                 </div>
-                <div class="chip-total"><span><?= (int)$trend['total'] ?></span> total</div>
+                <div class="chip-total"><span id="flowTotal"><?= (int)$trend['total'] ?></span> total</div>
             </header>
             <div class="chart-box">
                 <canvas id="flowChart" role="img" aria-label="Line chart of daily appointments for the last seven days" data-chart="<?= e((string)json_encode($chartPayload)) ?>"></canvas>
             </div>
             <dl class="mini-stats">
-                <div><dt>Daily Average</dt><dd><?= e(number_format((float)$trend['average'], 1)) ?></dd></div>
-                <div><dt>Peak Day</dt><dd><?= e($trend['peak']) ?><?= $trend['peak_n'] > 0 ? ' · ' . (int)$trend['peak_n'] : '' ?></dd></div>
-                <div><dt>Total Members</dt><dd><?= (int)$stats['members'] ?> active</dd></div>
+                <div><dt>Daily Average</dt><dd id="flowAvg"><?= e(number_format((float)$trend['average'], 1)) ?></dd></div>
+                <div><dt>Peak Day</dt><dd id="flowPeak"><?= e($trend['peak']) ?><?= $trend['peak_n'] > 0 ? ' · ' . (int)$trend['peak_n'] : '' ?></dd></div>
+                <div><dt>Total Members</dt><dd id="flowMembers"><?= (int)$stats['members'] ?> active</dd></div>
             </dl>
         </section>
 
-        <section class="card" aria-labelledby="distTitle">
+        <section class="card" aria-labelledby="distTitle" id="distCard">
             <header class="card-head">
                 <div>
-                    <p class="label-small">All Appointments</p>
+                    <p class="label-small" id="distLabel"><?= e($dist['label']) ?></p>
                     <h2 id="distTitle" class="card-title">Sanctuary Appointment Distribution</h2>
                 </div>
-                <div class="chip-total"><span><?= (int)$dist['total'] ?></span> total</div>
+                <div class="chip-total"><span id="distTotal"><?= (int)$dist['total'] ?></span> total</div>
             </header>
-            <?php if ($dist['total'] === 0): ?>
-                <p class="empty">No appointment records yet.</p>
-            <?php else: ?>
-                <div class="seg-bar" role="img" aria-label="Appointment status distribution">
-                    <?php foreach ($dist['segments'] as $s): if ($s['count'] < 1) continue; ?>
-                        <span class="seg seg-<?= e($s['key']) ?>" style="width: <?= e((string)$s['pct']) ?>%" title="<?= e($s['label'] . ': ' . $s['count'] . ' (' . $s['pct'] . '%)') ?>"></span>
-                    <?php endforeach; ?>
-                </div>
-                <ul class="seg-legend">
-                    <?php foreach ($dist['segments'] as $s): ?>
-                        <li>
-                            <span class="swatch seg-<?= e($s['key']) ?>"></span>
-                            <span class="seg-label"><?= e($s['label']) ?></span>
-                            <span class="seg-count"><?= (int)$s['count'] ?></span>
-                            <span class="seg-pct"><?= e(number_format((float)$s['pct'], 1)) ?>%</span>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
+            <div class="seg-switch period-switch" id="distPeriods" role="group" aria-label="Reporting period">
+                <?php foreach (dash_periods() as $pk => $pl): ?>
+                    <button type="button" class="seg-btn <?= $pk === 'all' ? 'is-active' : '' ?>" data-period="<?= e($pk) ?>"><?= e($pl) ?></button>
+                <?php endforeach; ?>
+            </div>
+            <div id="distBody" aria-live="polite"><?= render_distribution($dist) ?></div>
         </section>
     </div>
 
@@ -170,29 +153,15 @@ require __DIR__ . '/includes/header.php';
                     <p class="label-small">Live Availability</p>
                     <h2 id="suiteTitle" class="card-title">Sanctuary Suite Status</h2>
                 </div>
-                <div class="chip-total"><span><?= (int)$stats['rooms_available'] ?></span> / <?= (int)$stats['rooms_total'] ?> available</div>
+                <div class="chip-total"><span id="suiteAvail"><?= (int)$suites['available'] ?></span> / <span id="suiteTotal"><?= (int)$suites['total'] ?></span> available</div>
             </header>
-            <?php if (!$rooms): ?>
-                <p class="empty">No suites have been configured.</p>
-            <?php else: ?>
-                <ul class="suite-list">
-                    <?php foreach ($rooms as $r):
-                        $rs = strtolower((string)$r['room_status']);
-                        $known = ['available' => 'Available', 'cleaning' => 'Cleaning', 'maintenance' => 'Maintenance'];
-                        $cls = isset($known[$rs]) ? 'rs-' . $rs : 'rs-other';
-                        $lbl = $known[$rs] ?? ucwords(str_replace('_', ' ', $rs));
-                        ?>
-                        <li class="suite <?= e($cls) ?>">
-                            <span class="suite-bar"></span>
-                            <div class="suite-info">
-                                <p class="suite-name"><?= e((string)$r['room_name']) ?></p>
-                                <p class="suite-type"><?= e((string)$r['room_type']) ?></p>
-                            </div>
-                            <span class="badge <?= e($cls) ?>"><span class="dot"></span><?= e($lbl) ?></span>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
+            <div class="suite-tools">
+                <label class="suite-field"><span>Date</span><input type="date" id="suiteDate" value="<?= e($today) ?>"></label>
+                <label class="suite-field"><span>Time</span><input type="time" id="suiteTime" value="<?= e(date('H:i')) ?>"></label>
+                <button type="button" class="btn btn-outline btn-sm" id="suiteNow">Now</button>
+            </div>
+            <p class="suite-at" id="suiteAt">Status at <?= e(dash_clock_label($suites['minutes'])) ?> · <?= e(date('M j, Y', strtotime($suites['date']))) ?> · <?= (int)$suites['gap'] ?>-minute cleaning gap included</p>
+            <div id="suiteBody" aria-live="polite"><?= render_suites($suites) ?></div>
             <div class="banner" role="img" aria-label="Bella Vista Oasis spa banner">
                 <span class="banner-text">Bella Vista Oasis</span>
             </div>
@@ -234,15 +203,14 @@ require __DIR__ . '/includes/header.php';
          data-page="<?= (int)$schedule['page'] ?>" data-pages="<?= (int)$schedule['pages'] ?>" data-total="<?= (int)$schedule['total'] ?>">
     <header class="card-head manifest-head">
         <div>
-            <p class="label-small"><?= e(date('l, F j, Y')) ?></p>
+            <p class="label-small" id="manifestDate"><?= e(date('l, F j, Y')) ?></p>
             <h2 id="manifestTitle" class="card-title">Today's Schedule &amp; Guest Manifest</h2>
-            <p class="card-sub"><strong><?= (int)$t['all'] ?></strong> appointment<?= $t['all'] === 1 ? '' : 's' ?> today ·
-                <?= (int)$t['confirmed'] ?> confirmed · <?= (int)$t['completed'] ?> completed · <?= (int)$t['pending'] ?> pending</p>
+            <p class="card-sub" id="manifestSub"><?= e($view['manifest_sub']) ?></p>
         </div>
         <div class="manifest-tools">
             <label class="search search-inline">
                 <?= icon('search') ?>
-                <input type="search" id="scheduleSearch" placeholder="Search guest name" maxlength="100" autocomplete="off" aria-label="Search by guest name">
+                <input type="search" id="scheduleSearch" placeholder="Search guest, treatment or suite" maxlength="100" autocomplete="off" aria-label="Search the schedule">
             </label>
             <?php $hasAppts = is_file(__DIR__ . '/appointments.php'); ?>
             <a class="btn btn-outline btn-sm <?= $hasAppts ? '' : 'is-soon' ?>" href="<?= $hasAppts ? e(url('/appointments.php')) : '#' ?>" <?= $hasAppts ? '' : 'data-soon="Appointment Management"' ?>>
@@ -252,9 +220,9 @@ require __DIR__ . '/includes/header.php';
     </header>
 
     <div class="filters" id="statusFilters" role="group" aria-label="Filter by status">
-        <button type="button" class="filter is-active" data-status="all">All <span><?= (int)$t['all'] ?></span></button>
+        <button type="button" class="filter is-active" data-status="all">All <span data-count="all"><?= (int)$t['all'] ?></span></button>
         <?php foreach ($statusLabels as $key => $label): ?>
-            <button type="button" class="filter" data-status="<?= e($key) ?>"><?= e($label) ?> <span><?= (int)($t[$key] ?? 0) ?></span></button>
+            <button type="button" class="filter" data-status="<?= e($key) ?>"><?= e($label) ?> <span data-count="<?= e($key) ?>"><?= (int)($t[$key] ?? 0) ?></span></button>
         <?php endforeach; ?>
     </div>
 

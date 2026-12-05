@@ -1503,4 +1503,4 @@ function ml_reverse(PDO $pdo, int $txId, string $reason, int $admin): array
         throw $e;
     }
     return ['ok' => true, 'message' => 'Transaction reversed.'];
-}
+}   

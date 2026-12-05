@@ -20,7 +20,7 @@ $q    = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 100);
 $page = max(1, (int)($_GET['page'] ?? 1));
 
 try {
-    $res = fetch_schedule(db(), date('Y-m-d'), $status, $q, $page);
+    $res = fetch_schedule(db(), dash_today(), $status, $q, $page);
     echo json_encode([
         'ok'      => true,
         'html'    => render_schedule_rows($res['rows'], $status !== 'all' || $q !== ''),

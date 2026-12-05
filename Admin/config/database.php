@@ -49,6 +49,7 @@ function db(): PDO
                     PDO::ATTR_EMULATE_PREPARES   => false,
                 ]
             );
+            $pdo->exec("SET time_zone = '" . date('P') . "'");
         } catch (PDOException $e) {
             http_response_code(500);
             exit('Database connection failed. Check config/database.php and that MySQL is running.');

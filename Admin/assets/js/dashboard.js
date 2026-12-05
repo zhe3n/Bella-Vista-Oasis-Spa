@@ -102,15 +102,16 @@
     }
 
     var chartCanvas = $('#flowChart');
+    var flowChart = null;
+    var payload = {};
     if (chartCanvas && window.Chart) {
-        var payload = {};
         try { payload = JSON.parse(chartCanvas.getAttribute('data-chart') || '{}'); } catch (e) { payload = {}; }
         var ctx = chartCanvas.getContext('2d');
         var grad = ctx.createLinearGradient(0, 0, 0, 260);
         grad.addColorStop(0, 'rgba(152, 107, 194, .28)');
         grad.addColorStop(1, 'rgba(225, 139, 185, 0)');
         var maxVal = Math.max.apply(null, (payload.values || [0]).concat([1]));
-        new window.Chart(chartCanvas, {
+        flowChart = new window.Chart(chartCanvas, {
             type: 'line',
             data: {
                 labels: payload.labels || [],
@@ -229,6 +230,8 @@
             renderPager();
         }).catch(function (err) {
             if (err && (err.name === 'AbortError' || err.message === 'unauthorized')) { return; }
+            bodyEl.innerHTML = '<tr class="empty-row"><td colspan="7">Unable to load the schedule. Please try again.</td></tr>';
+            if (summaryEl) { summaryEl.textContent = 'Schedule unavailable'; }
             toast('Unable to load the schedule. Please try again.');
         }).then(function () {
             if (loadingEl) { loadingEl.hidden = true; }
@@ -262,6 +265,136 @@
             }, 300);
         });
     }
+
+    var liveState = { period: 'all', suiteCustom: false, lastCounts: '', timer: null, busy: false, failures: 0 };
+    var liveErr = $('#liveError');
+    var suiteDate = $('#suiteDate');
+    var suiteTime = $('#suiteTime');
+
+    function setText(sel, text) {
+        var node = $(sel);
+        if (node && node.textContent !== String(text)) { node.textContent = text; }
+    }
+    function setHtml(sel, html) {
+        var node = $(sel);
+        if (node && node.innerHTML !== html) { node.innerHTML = html; }
+    }
+    function applyStat(key, v) {
+        var val = $('[data-stat="' + key + '"]');
+        var note = $('[data-stat-note="' + key + '"]');
+        if (val) { val.textContent = v.value; }
+        if (note) {
+            note.textContent = v.note;
+            note.className = 'stat-note' + (v.cls ? ' ' + v.cls : '');
+        }
+    }
+    function applyTrend(t) {
+        if (!flowChart || !t) { return; }
+        payload.full = t.full;
+        flowChart.data.labels = t.labels;
+        flowChart.data.datasets[0].data = t.values;
+        var mx = Math.max.apply(null, t.values.concat([1]));
+        flowChart.options.scales.y.suggestedMax = mx + 1;
+        flowChart.options.scales.y.ticks.stepSize = mx > 8 ? undefined : 1;
+        flowChart.update();
+        setText('#flowTotal', t.total);
+        setText('#flowAvg', Number(t.average).toFixed(1));
+        setText('#flowPeak', t.peak + (t.peak_n > 0 ? ' · ' + t.peak_n : ''));
+        setText('#flowRange', 'Daily appointment totals, ' + t.range + '.');
+    }
+    function applyLive(d) {
+        setText('#liveGreeting', d.now.greeting);
+        setText('#liveDate', d.now.label);
+        setText('#manifestDate', d.now.label);
+        setText('#liveSummary', d.stats.summary);
+        setText('#manifestSub', d.stats.manifest_sub);
+        ['all', 'confirmed', 'completed', 'pending', 'suites', 'revenue'].forEach(function (k) { applyStat(k, d.stats[k]); });
+        $$('[data-count]').forEach(function (n) {
+            var k = n.getAttribute('data-count');
+            if (d.stats.filter_counts && d.stats.filter_counts[k] !== undefined) { n.textContent = d.stats.filter_counts[k]; }
+        });
+        setText('#flowMembers', d.extra.members + ' active');
+        applyTrend(d.trend);
+        setHtml('#distBody', d.dist.html);
+        setText('#distTotal', d.dist.total);
+        setText('#distLabel', d.dist.label);
+        setHtml('#suiteBody', d.suites.html);
+        setText('#suiteAvail', d.suites.available);
+        setText('#suiteTotal', d.suites.total);
+        setText('#suiteAt', (d.suites.is_now ? 'Status now, ' : 'Status at ') + d.suites.label + ' · ' + d.suites.gap + '-minute cleaning gap included');
+        if (suiteDate && suiteTime && !liveState.suiteCustom) {
+            suiteDate.value = d.now.date;
+            suiteTime.value = d.now.time;
+        }
+        var counts = JSON.stringify(d.stats.filter_counts) + '|' + d.now.date;
+        if (liveState.lastCounts && liveState.lastCounts !== counts) { load(); }
+        liveState.lastCounts = counts;
+    }
+    function refreshLive() {
+        if (liveState.busy) { return; }
+        liveState.busy = true;
+        var params = new URLSearchParams({ period: liveState.period });
+        if (liveState.suiteCustom && suiteDate && suiteTime && suiteDate.value && suiteTime.value) {
+            params.set('suite_date', suiteDate.value);
+            params.set('suite_time', suiteTime.value);
+        }
+        var box = $('#suiteBody');
+        if (box) { box.classList.add('is-loading'); }
+        fetch(apiBase + '/dashboard-live.php?' + params.toString(), {
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' }
+        }).then(function (res) {
+            if (res.status === 401) { window.location.reload(); throw new Error('unauthorized'); }
+            return res.json();
+        }).then(function (d) {
+            if (!d || !d.ok) { throw new Error((d && d.error) || 'Request failed'); }
+            applyLive(d);
+            liveState.failures = 0;
+            if (liveErr) { liveErr.hidden = true; }
+        }).catch(function (err) {
+            if (err && err.message === 'unauthorized') { return; }
+            liveState.failures++;
+            if (liveErr && liveState.failures >= 2) { liveErr.hidden = false; }
+        }).then(function () {
+            liveState.busy = false;
+            if (box) { box.classList.remove('is-loading'); }
+        });
+    }
+    function startLive() {
+        clearInterval(liveState.timer);
+        liveState.timer = setInterval(function () { if (!document.hidden) { refreshLive(); } }, 30000);
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshLive(); } });
+    window.addEventListener('focus', function () { refreshLive(); });
+
+    var distPeriods = $('#distPeriods');
+    if (distPeriods) {
+        distPeriods.addEventListener('click', function (ev) {
+            var b = ev.target.closest('.seg-btn');
+            if (!b) { return; }
+            $$('.seg-btn', distPeriods).forEach(function (x) { x.classList.toggle('is-active', x === b); });
+            liveState.period = b.getAttribute('data-period') || 'all';
+            refreshLive();
+        });
+    }
+    function suiteChanged() {
+        if (!suiteDate || !suiteTime || !suiteDate.value || !suiteTime.value) { return; }
+        liveState.suiteCustom = true;
+        refreshLive();
+    }
+    if (suiteDate) { suiteDate.addEventListener('change', suiteChanged); }
+    if (suiteTime) { suiteTime.addEventListener('change', suiteChanged); }
+    var suiteNow = $('#suiteNow');
+    if (suiteNow) {
+        suiteNow.addEventListener('click', function () {
+            liveState.suiteCustom = false;
+            refreshLive();
+        });
+    }
+    var counts0 = {};
+    $$('[data-count]').forEach(function (n) { counts0[n.getAttribute('data-count')] = parseInt(n.textContent || '0', 10) || 0; });
+    liveState.lastCounts = JSON.stringify({ all: counts0.all || 0, completed: counts0.completed || 0, confirmed: counts0.confirmed || 0, pending: counts0.pending || 0, cancelled: counts0.cancelled || 0, no_show: counts0.no_show || 0 }) + '|' + (suiteDate ? suiteDate.value : '');
+    startLive();
 
     var modal = $('#bookingModal');
     var openBtn = $('#openBooking');
@@ -314,7 +447,6 @@
             if (missing) { showFormError('Please complete every field.'); return; }
 
             var fd = new FormData(form);
-            var bookedDate = fd.get('appointment_date');
             if (submitBtn) { submitBtn.disabled = true; }
 
             fetch(apiBase + '/quick-booking.php', {
@@ -331,10 +463,8 @@
                 var dateInput = $('#bk_date');
                 if (dateInput) { dateInput.value = dateInput.min; }
                 toast(data.message || 'Booking created.');
-                var todayStr = dateInput ? dateInput.min : '';
-                if (bookedDate === todayStr) {
-                    setTimeout(function () { window.location.reload(); }, 900);
-                }
+                refreshLive();
+                load();
             }).catch(function () {
                 showFormError('Network error. Please try again.');
             }).then(function () {

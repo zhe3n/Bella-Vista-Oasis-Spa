@@ -25,7 +25,7 @@ function csv_safe($v): string
 }
 
 try {
-    $today = date('Y-m-d');
+    $today = dash_today();
     $res   = fetch_schedule(db(), $today, 'all', '', 1, 1000);
 } catch (Throwable $e) {
     http_response_code(500);
